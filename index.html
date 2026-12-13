@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Стройконтроль — Приёмка и замечания</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1c2430;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --ok: #16a34a;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 76px; font-size: 14px; }
+    header {
+      background: var(--card);
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand { font-weight: 700; font-size: 15px; }
+    .sub { font-size: 11px; color: var(--muted); }
+    select, input, textarea, button {
+      font-size: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      background: var(--card);
+      color: var(--text);
+    }
+    select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
+    button { cursor: pointer; font-weight: 600; border: none; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:active { background: var(--primary-hover); }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-ok { background: #dcfce7; color: var(--ok); }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+    main { padding: 12px; max-width: 720px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .space-between { justify-content: space-between; }
+    .col { display: flex; flex-direction: column; gap: 6px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .st-open { background: #fee2e2; color: #b91c1c; }
+    .st-work { background: #fef3c7; color: #b45309; }
+    .st-check { background: #dbeafe; color: #1d4ed8; }
+    .st-done { background: #dcfce7; color: #15803d; }
+    .nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 30;
+    }
+    .nav button {
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 4px;
+      border-radius: 0;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .nav button.active { color: var(--primary); font-weight: 700; border-top: 2px solid var(--primary); }
+    .hidden { display: none !important; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-box { background: var(--bg); padding: 10px; border-radius: 10px; text-align: center; }
+    .stat-num { font-size: 20px; font-weight: 700; }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+    label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .photo-preview { max-width: 100%; max-height: 180px; border-radius: 8px; margin-top: 6px; object-fit: cover; }
+    .subtabs { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; }
+    .subtabs button { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+    .subtabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .floor-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: var(--card); }
+    .room-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); padding: 5px 9px; border-radius: 8px; margin: 4px 4px 0 0; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">Стройконтроль</div>
+      <div class="sub">Приёмка помещений и замечания</div>
+    </div>
+    <select id="roleSelect" onchange="switchRole(this.value)">
+      <option value="sk">Инженер СК</option>
+      <option value="contractor">Подрядчик</option>
+      <option value="manager">Руководитель</option>
+    </select>
+  </header>
+
+  <main>
+    <!-- TAB 1: РЕЕСТР -->
+    <section id="tab-list">
+      <div class="card col">
+        <div class="grid-2">
+          <select id="filterFloor" onchange="renderList()"></select>
+          <select id="filterStatus" onchange="renderList()">
+            <option value="">Все статусы</option>
+            <option value="Открыто">Открыто</option>
+            <option value="В работе">В работе</option>
+            <option value="На проверке">На проверке</option>
+            <option value="Устранено">Устранено</option>
+          </select>
+        </div>
+        <select id="filterContractor" onchange="renderList()"></select>
+      </div>
+      <div id="defectsContainer"></div>
+    </section>
+
+    <!-- TAB 2: ФИКСАЦИЯ -->
+    <section id="tab-add" class="hidden">
+      <div class="card col">
+        <h3>Новое замечание</h3>
+        <div class="grid-2">
+          <div class="col">
+            <label>Этаж</label>
+            <select id="addFloor" onchange="populateAddRooms()"></select>
+          </div>
+          <div class="col">
+            <label>Помещение</label>
+            <select id="addRoom"></select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="col">
+            <label>Система / Раздел</label>
+            <select id="addSystem">
+              <option>АР (Отделка)</option>
+              <option>ОВиК</option>
+              <option>ВК</option>
+              <option>ЭОМ</option>
+              <option>АПС / СОУЭ</option>
+              <option>СКУД / СС</option>
+            </select>
+          </div>
+          <div class="col">
+            <label>Срок устранения</label>
+            <input type="date" id="addDueDate" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="col">
+            <label>Подрядчик</label>
+            <select id="addContractor" onchange="populateAddReps()"></select>
+          </div>
+          <div class="col">
+            <label>Ответственный от подрядчика</label>
+            <select id="addRep"></select>
+          </div>
+        </div>
+        <div class="col">
+          <label>Инженер СК (автор)</label>
+          <select id="addEngineer"></select>
+        </div>
+        <div class="col">
+          <label>Типовое замечание</label>
+          <select id="addTemplate" onchange="applyTemplate(this.value)"></select>
+        </div>
+        <div class="col">
+          <label>Описание замечания (можно ввести своё)</label>
+          <textarea id="addDesc" rows="3" placeholder="Опишите дефект..."></textarea>
+        </div>
+        <label class="row" style="font-weight:400; color:var(--text);">
+          <input type="checkbox" id="saveAsTemplate" /> Сохранить текст в список типовых замечаний
+        </label>
+        <div class="col">
+          <label>Фотофиксация «До»</label>
+          <input type="file" id="addPhoto" accept="image/*" capture="environment" onchange="previewPhoto(this)" />
+          <img id="addPhotoPreview" class="photo-preview hidden" />
+        </div>
+        <button class="btn-primary" onclick="createDefect()">Сохранить замечание</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: СВОДКА -->
+    <section id="tab-summary" class="hidden">
+      <div class="card">
+        <div class="grid-2">
+          <div class="stat-box"><div class="stat-num" id="stTotal">0</div><div class="stat-lbl">Всего</div></div>
+          <div class="stat-box"><div class="stat-num" id="stOpen" style="color:var(--danger)">0</div><div class="stat-lbl">Открыто / В работе</div></div>
+          <div class="stat-box"><div class="stat-num" id="stCheck" style="color:var(--primary)">0</div><div class="stat-lbl">На проверке</div></div>
+          <div class="stat-box"><div class="stat-num" id="stDone" style="color:var(--ok)">0</div><div class="stat-lbl">Устранено</div></div>
+        </div>
+      </div>
+      <div class="card col">
+        <h3>Свод по этажам и помещениям</h3>
+        <div id="floorSummaryContainer"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: УПРАВЛЕНИЕ -->
+    <section id="tab-admin" class="hidden">
+      <div class="subtabs">
+        <button class="active" onclick="switchAdminSub('floors', this)">Этажи и помещения</button>
+        <button onclick="switchAdminSub('people', this)">Участники</button>
+        <button onclick="switchAdminSub('drive', this)">Google Диск</button>
+      </div>
+
+      <!-- Этажи -->
+      <div id="admin-floors" class="col">
+        <div class="card col">
+          <h4>Добавить этаж</h4>
+          <div class="row">
+            <input id="newFloorName" placeholder="Например: 3 этаж" style="flex:1" />
+            <button class="btn-primary" onclick="addFloor()">Добавить</button>
+          </div>
+        </div>
+        <div id="floorsAdminList"></div>
+      </div>
+
+      <!-- Участники -->
+      <div id="admin-people" class="col hidden">
+        <div class="card col">
+          <h4>Подрядчики</h4>
+          <div class="row">
+            <input id="newContractorName" placeholder="Название организации" style="flex:1" />
+            <button class="btn-primary" onclick="addContractor()">+</button>
+          </div>
+          <div id="contractorsList" class="col"></div>
+        </div>
+
+        <div class="card col">
+          <h4>Ответственные от подрядчиков</h4>
+          <div class="grid-2">
+            <select id="repContractorSelect"></select>
+            <input id="newRepName" placeholder="ФИО ответственного" />
+          </div>
+          <button class="btn-primary" onclick="addRep()">Добавить ответственного</button>
+          <div id="repsList" class="col"></div>
+        </div>
+
+        <div class="card col">
+          <h4>Инженеры СК</h4>
+          <div class="row">
+            <input id="newEngineerName" placeholder="ФИО инженера СК" style="flex:1" />
+            <button class="btn-primary" onclick="addEngineer()">+</button>
+          </div>
+          <div id="engineersList" class="col"></div>
+        </div>
+
+        <div class="card col">
+          <h4>Руководители</h4>
+          <div class="row">
+            <input id="newManagerName" placeholder="ФИО руководителя" style="flex:1" />
+            <button class="btn-primary" onclick="addManager()">+</button>
+          </div>
+          <div id="managersList" class="col"></div>
+        </div>
+      </div>
+
+      <!-- Google Диск -->
+      <div id="admin-drive" class="col hidden">
+        <div class="card col">
+          <h4>Папки Google Диска и Apps Script</h4>
+          <label>Основная папка данных</label>
+          <input id="driveMain" onchange="saveDriveConfig()" />
+          <label>Папка хранения фото</label>
+          <input id="drivePhotos" onchange="saveDriveConfig()" />
+          <label>Папка хранения замечаний</label>
+          <input id="driveDefects" onchange="saveDriveConfig()" />
+          <label>URL веб-приложения Apps Script (/exec)</label>
+          <input id="appsScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" onchange="saveDriveConfig()" />
+          <div class="row" style="margin-top:6px;">
+            <button class="btn-outline" onclick="exportCSV()">Экспорт CSV</button>
+            <button class="btn-danger" onclick="resetDemo()">Сбросить демо</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="nav">
+    <button class="active" onclick="switchTab('list', this)">📋<span>Реестр</span></button>
+    <button onclick="switchTab('add', this)">➕<span>Фиксация</span></button>
+    <button onclick="switchTab('summary', this)">📊<span>Сводка</span></button>
+    <button onclick="switchTab('admin', this)">⚙️<span>Управление</span></button>
+  </nav>
+
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    const DEFAULT_STATE = {
+      role: 'sk',
+      floors: [
+        { id: 'f1', name: '1 этаж', rooms: ['Пом. 101 (Холл)', 'Пом. 102 (Кабинет)'] },
+        { id: 'f2', name: '2 этаж', rooms: ['Пом. 201 (Коридор)', 'Пом. 204 (Процедурная)'] }
+      ],
+      contractors: ['ООО «А1»', 'М Сити', 'Интехника'],
+      reps: [
+        { contractor: 'ООО «А1»', name: 'Иванов И.И.' },
+        { contractor: 'М Сити', name: 'Петров П.П.' }
+      ],
+      engineers: ['Басалаев А.А.', 'Сидоров С.С.'],
+      managers: ['Руководитель проекта'],
+      templates: [
+        'Не заделана проходка инженерных сетей',
+        'Повреждение покраски / отслоение покрытия',
+        'Не закреплён кабель-канал / лоток'
+      ],
+      drive: {
+        main: 'https://drive.google.com/drive/folders/1GrM-yihaDAujNkZrWln5e1D7YgbHc-q3',
+        photos: 'https://drive.google.com/drive/folders/1I3IpNYQneqQuTlTVyrUYOKCDuKZhb0ub',
+        defects: 'https://drive.google.com/drive/folders/1avSJxNmQ7Gsd2eV4PUQNntl8BdSLEjM3',
+        scriptUrl: ''
+      },
+      defects: [
+        {
+          id: 1,
+          date: new Date().toISOString().slice(0,10),
+          dueDate: new Date(Date.now() + 86400000*3).toISOString().slice(0,10),
+          floor: '1 этаж',
+          room: 'Пом. 101 (Холл)',
+          system: 'АПС / СОУЭ',
+          contractor: 'ООО «А1»',
+          rep: 'Иванов И.И.',
+          engineer: 'Басалаев А.А.',
+          desc: 'Не закреплён датчик АПС на потолке',
+          status: 'Открыто',
+          photo: ''
+        }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem('stroycontrol_state_v1')) || DEFAULT_STATE;
+    let currentPhotoData = '';
+
+    function save() {
+      localStorage.setItem('stroycontrol_state_v1', JSON.stringify(state));
+    }
+
+    function switchRole(r) {
+      state.role = r;
+      save();
+      renderAll();
+    }
+
+    function switchTab(tab, btn) {
+      ['list','add','summary','admin'].forEach(t => document.getElementById('tab-'+t).classList.add('hidden'));
+      document.getElementById('tab-'+tab).classList.remove('hidden');
+      document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderAll();
+    }
+
+    function switchAdminSub(sub, btn) {
+      ['floors','people','drive'].forEach(s => document.getElementById('admin-'+s).classList.add('hidden'));
+      document.getElementById('admin-'+sub).classList.remove('hidden');
+      document.querySelectorAll('.subtabs button').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function statusClass(st) {
+      if (st === 'Открыто') return 'st-open';
+      if (st === 'В работе') return 'st-work';
+      if (st === 'На проверке') return 'st-check';
+      return 'st-done';
+    }
+
+    function renderAll() {
+      document.getElementById('roleSelect').value = state.role;
+      populateSelects();
+      renderList();
+      renderSummary();
+      renderAdmin();
+    }
+
+    function populateSelects() {
+      const fFloor = document.getElementById('filterFloor');
+      const curF = fFloor.value;
+      fFloor.innerHTML = '<option value="">Все этажи</option>' + state.floors.map(f => `<option value="${f.name}">${f.name}</option>`).join('');
+      fFloor.value = curF;
+
+      const fCont = document.getElementById('filterContractor');
+      const curC = fCont.value;
+      fCont.innerHTML = '<option value="">Все подрядчики</option>' + state.contractors.map(c => `<option value="${c}">${c}</option>`).join('');
+      fCont.value = curC;
+
+      const addF = document.getElementById('addFloor');
+      addF.innerHTML = state.floors.map(f => `<option value="${f.name}">${f.name}</option>`).join('');
+      populateAddRooms();
+
+      const addC = document.getElementById('addContractor');
+      addC.innerHTML = state.contractors.map(c => `<option value="${c}">${c}</option>`).join('');
+      populateAddReps();
+
+      document.getElementById('addEngineer').innerHTML = state.engineers.map(e => `<option value="${e}">${e}</option>`).join('');
+      document.getElementById('addTemplate').innerHTML = '<option value="">— Выбрать из типовых —</option>' + state.templates.map(t => `<option value="${t}">${t}</option>`).join('');
+
+      const repSel = document.getElementById('repContractorSelect');
+      repSel.innerHTML = state.contractors.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function populateAddRooms() {
+      const fName = document.getElementById('addFloor').value;
+      const floor = state.floors.find(f => f.name === fName);
+      const sel = document.getElementById('addRoom');
+      sel.innerHTML = floor && floor.rooms.length ? floor.rooms.map(r => `<option value="${r}">${r}</option>`).join('') : '<option value="Без помещения">Без помещения</option>';
+    }
+
+    function populateAddReps() {
+      const cName = document.getElementById('addContractor').value;
+      const reps = state.reps.filter(r => r.contractor === cName);
+      const sel = document.getElementById('addRep');
+      sel.innerHTML = reps.length ? reps.map(r => `<option value="${r.name}">${r.name}</option>`).join('') : '<option value="Не назначен">Не назначен</option>';
+    }
+
+    function applyTemplate(val) {
+      if (val) document.getElementById('addDesc').value = val;
+    }
+
+    function previewPhoto(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        currentPhotoData = e.target.result;
+        const img = document.getElementById('addPhotoPreview');
+        img.src = currentPhotoData;
+        img.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function createDefect() {
+      const desc = document.getElementById('addDesc').value.trim();
+      if (!desc) return alert('Введите описание замечания');
+      if (document.getElementById('saveAsTemplate').checked && !state.templates.includes(desc)) {
+        state.templates.push(desc);
+      }
+      const defect = {
+        id: Date.now(),
+        date: new Date().toISOString().slice(0,10),
+        dueDate: document.getElementById('addDueDate').value || '',
+        floor: document.getElementById('addFloor').value,
+        room: document.getElementById('addRoom').value,
+        system: document.getElementById('addSystem').value,
+        contractor: document.getElementById('addContractor').value,
+        rep: document.getElementById('addRep').value,
+        engineer: document.getElementById('addEngineer').value,
+        desc,
+        status: 'Открыто',
+        photo: currentPhotoData
+      };
+      state.defects.unshift(defect);
+      save();
+      document.getElementById('addDesc').value = '';
+      document.getElementById('addPhoto').value = '';
+      document.getElementById('addPhotoPreview').classList.add('hidden');
+      currentPhotoData = '';
+      if (state.drive.scriptUrl) {
+        fetch(state.drive.scriptUrl, { method: 'POST', mode: 'no-cors', body: JSON.stringify(defect) }).catch(()=>{});
+      }
+      switchTab('list', document.querySelectorAll('.nav button')[0]);
+    }
+
+    function updateStatus(id, newStatus) {
+      const d = state.defects.find(x => x.id === id);
+      if (d) { d.status = newStatus; save(); renderAll(); }
+    }
+
+    function renderList() {
+      const fFloor = document.getElementById('filterFloor').value;
+      const fStatus = document.getElementById('filterStatus').value;
+      const fCont = document.getElementById('filterContractor').value;
+      const items = state.defects.filter(d =>
+        (!fFloor || d.floor === fFloor) &&
+        (!fStatus || d.status === fStatus) &&
+        (!fCont || d.contractor === fCont)
+      );
+      const box = document.getElementById('defectsContainer');
+      if (!items.length) { box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted)">Замечаний нет</div>'; return; }
+      box.innerHTML = items.map(d => `
+        <div class="card col">
+          <div class="row space-between">
+            <strong>${d.floor} • ${d.room}</strong>
+            <span class="badge ${statusClass(d.status)}">${d.status}</span>
+          </div>
+          <div>${d.desc}</div>
+          <div class="sub">${d.system} | ${d.contractor} (${d.rep}) | СК: ${d.engineer}</div>
+          <div class="sub">Создано: ${d.date} ${d.dueDate ? '• Срок: ' + d.dueDate : ''}</div>
+          ${d.photo ? `<img src="${d.photo}" class="photo-preview" />` : ''}
+          <div class="row" style="margin-top:4px;">
+            ${state.role === 'contractor' && d.status !== 'Устранено' ? `<button class="btn-primary btn-sm" onclick="updateStatus(${d.id}, 'На проверке')">Отправить на проверку</button>` : ''}
+            ${state.role === 'sk' && d.status !== 'Устранено' ? `<button class="btn-ok btn-sm" onclick="updateStatus(${d.id}, 'Устранено')">Принять (Устранено)</button>` : ''}
+            ${state.role === 'sk' && d.status === 'На проверке' ? `<button class="btn-danger btn-sm" onclick="updateStatus(${d.id}, 'В работе')">На доработку</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderSummary() {
+      document.getElementById('stTotal').textContent = state.defects.length;
+      document.getElementById('stOpen').textContent = state.defects.filter(d => d.status === 'Открыто' || d.status === 'В работе').length;
+      document.getElementById('stCheck').textContent = state.defects.filter(d => d.status === 'На проверке').length;
+      document.getElementById('stDone').textContent = state.defects.filter(d => d.status === 'Устранено').length;
+
+      const cont = document.getElementById('floorSummaryContainer');
+      cont.innerHTML = state.floors.map(f => {
+        const fDefs = state.defects.filter(d => d.floor === f.name);
+        const openCnt = fDefs.filter(d => d.status !== 'Устранено').length;
+        const roomsHtml = f.rooms.map(r => {
+          const rOpen = fDefs.filter(d => d.room === r && d.status !== 'Устранено').length;
+          return `<span class="room-pill">${r}: <strong>${rOpen}</strong></span>`;
+        }).join('');
+        return `<div class="floor-item"><div class="row space-between"><strong>${f.name}</strong><span class="sub">Открыто: ${openCnt} / Всего: ${fDefs.length}</span></div><div>${roomsHtml}</div></div>`;
+      }).join('');
+    }
+
+    function renderAdmin() {
+      document.getElementById('floorsAdminList').innerHTML = state.floors.map((f, idx) => `
+        <div class="floor-item col">
+          <div class="row space-between">
+            <strong>${f.name}</strong>
+            <div class="row">
+              <button class="btn-outline btn-sm" onclick="renameFloor(${idx})">Переименовать</button>
+              <button class="btn-danger btn-sm" onclick="deleteFloor(${idx})">Удалить</button>
+            </div>
+          </div>
+          <div>${f.rooms.map((r, rIdx) => `<span class="room-pill">${r} <a href="#" onclick="deleteRoom(${idx},${rIdx});return false;" style="color:var(--danger);text-decoration:none;">×</a></span>`).join('')}</div>
+          <div class="row">
+            <input id="newRoom_${idx}" placeholder="Новое помещение" style="flex:1" />
+            <button class="btn-primary btn-sm" onclick="addRoom(${idx})">+ Помещение</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('contractorsList').innerHTML = state.contractors.map((c, i) => `<div class="row space-between"><span>${c}</span><button class="btn-danger btn-sm" onclick="state.contractors.splice(${i},1);save();renderAll();">×</button></div>`).join('');
+      document.getElementById('repsList').innerHTML = state.reps.map((r, i) => `<div class="row space-between"><span>${r.name} (${r.contractor})</span><button class="btn-danger btn-sm" onclick="state.reps.splice(${i},1);save();renderAll();">×</button></div>`).join('');
+      document.getElementById('engineersList').innerHTML = state.engineers.map((e, i) => `<div class="row space-between"><span>${e}</span><button class="btn-danger btn-sm" onclick="state.engineers.splice(${i},1);save();renderAll();">×</button></div>`).join('');
+      document.getElementById('managersList').innerHTML = state.managers.map((m, i) => `<div class="row space-between"><span>${m}</span><button class="btn-danger btn-sm" onclick="state.managers.splice(${i},1);save();renderAll();">×</button></div>`).join('');
+
+      document.getElementById('driveMain').value = state.drive.main;
+      document.getElementById('drivePhotos').value = state.drive.photos;
+      document.getElementById('driveDefects').value = state.drive.defects;
+      document.getElementById('appsScriptUrl').value = state.drive.scriptUrl || '';
+    }
+
+    function addFloor() {
+      const v = document.getElementById('newFloorName').value.trim();
+      if (!v) return;
+      state.floors.push({ id: 'f'+Date.now(), name: v, rooms: [] });
+      document.getElementById('newFloorName').value = '';
+      save(); renderAll();
+    }
+    function renameFloor(idx) {
+      const n = prompt('Новое название этажа:', state.floors[idx].name);
+      if (n && n.trim()) { state.floors[idx].name = n.trim(); save(); renderAll(); }
+    }
+    function deleteFloor(idx) { state.floors.splice(idx, 1); save(); renderAll(); }
+    function addRoom(idx) {
+      const inp = document.getElementById('newRoom_'+idx);
+      if (!inp.value.trim()) return;
+      state.floors[idx].rooms.push(inp.value.trim());
+      save(); renderAll();
+    }
+    function deleteRoom(fIdx, rIdx) { state.floors[fIdx].rooms.splice(rIdx, 1); save(); renderAll(); }
+    function addContractor() {
+      const v = document.getElementById('newContractorName').value.trim();
+      if (!v) return;
+      state.contractors.push(v); document.getElementById('newContractorName').value = ''; save(); renderAll();
+    }
+    function addRep() {
+      const name = document.getElementById('newRepName').value.trim();
+      const contractor = document.getElementById('repContractorSelect').value;
+      if (!name || !contractor) return;
+      state.reps.push({ contractor, name }); document.getElementById('newRepName').value = ''; save(); renderAll();
+    }
+    function addEngineer() {
+      const v = document.getElementById('newEngineerName').value.trim();
+      if (!v) return;
+      state.engineers.push(v); document.getElementById('newEngineerName').value = ''; save(); renderAll();
+    }
+    function addManager() {
+      const v = document.getElementById('newManagerName').value.trim();
+      if (!v) return;
+      state.managers.push(v); document.getElementById('newManagerName').value = ''; save(); renderAll();
+    }
+    function saveDriveConfig() {
+      state.drive.main = document.getElementById('driveMain').value.trim();
+      state.drive.photos = document.getElementById('drivePhotos').value.trim();
+      state.drive.defects = document.getElementById('driveDefects').value.trim();
+      state.drive.scriptUrl = document.getElementById('appsScriptUrl').value.trim();
+      save();
+    }
+    function exportCSV() {
+      const rows = [['Дата','Этаж','Помещение','Система','Подрядчик','Ответственный','Инженер СК','Описание','Статус','Срок']];
+      state.defects.forEach(d => rows.push([d.date,d.floor,d.room,d.system,d.contractor,d.rep,d.engineer,d.desc.replace(/;/g,','),d.status,d.dueDate]));
+      const csv = '﻿' + rows.map(r => r.join(';')).join('
+');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8;'}));
+      a.download = 'reestr_zamechaniy.csv';
+      a.click();
+    }
+    function resetDemo() {
+      if (confirm('Сбросить данные к исходным?')) { localStorage.removeItem('stroycontrol_state_v1'); location.reload(); }
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
