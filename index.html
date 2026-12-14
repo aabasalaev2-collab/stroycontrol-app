@@ -428,6 +428,25 @@
       <!-- Участники -->
       <div id="admin-people" class="col hidden">
         <div class="card col">
+          <h4>Участники и роли (вкладка «Участники» в таблице)</h4>
+          <div class="sub">Привязка Telegram ID, телефона, ФИО и подрядчика к роли доступа</div>
+          <div class="grid-2">
+            <input id="userTgIdInput" inputmode="numeric" placeholder="Telegram ID (из @userinfobot)" />
+            <input id="userPhoneInput" type="tel" placeholder="Номер телефона (+7...)" />
+          </div>
+          <input id="userFioInput" placeholder="Фамилия, имя, отчество" />
+          <div class="grid-2">
+            <select id="userContractorSelect" aria-label="Подрядчик участника"></select>
+            <select id="userRoleSelect" aria-label="Роль участника">
+              <option value="Инженер СК">Инженер СК</option>
+              <option value="Подрядчик" selected>Подрядчик</option>
+              <option value="Директор">Директор</option>
+            </select>
+          </div>
+          <button type="button" id="btnSaveTgUser" class="btn-primary">Добавить / обновить участника</button>
+          <div id="tgUsersList" class="col" style="margin-top:4px;"></div>
+        </div>
+        <div class="card col">
           <h4>Подрядчики</h4>
           <div class="row">
             <input id="newContractorName" placeholder="Название организации" style="flex:1" />
@@ -524,8 +543,8 @@
       window.Telegram.WebApp.expand();
     }
 
-    const STORAGE_KEY = 'stroycontrol_state_v6';
-    const LEGACY_KEYS = ['stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+    const STORAGE_KEY = 'stroycontrol_state_v11';
+    const LEGACY_KEYS = ['stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
     const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
     const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
     const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -553,18 +572,458 @@
 
     const DEFAULT_STATE = {
       role: 'sk',
+      roleLocked: false,
+      boundUserName: '',
       activeContractor: 'ООО «А1»',
       floors: [
-        { id: 'f1', name: '1 этаж', rooms: ['Пом. 101 (Холл)', 'Пом. 102 (Кабинет)'] },
-        { id: 'f2', name: '2 этаж', rooms: ['Пом. 201 (Коридор)', 'Пом. 204 (Процедурная)'] }
-      ],
+      {
+            "id": "f1",
+            "name": "Подвал",
+            "rooms": [
+                  "Пом. 13 (Помещение приема и хранения нестерильных материалов)",
+                  "Пом. 14 (Коридор подвала)",
+                  "Пом. 16 (Помещение сестры-хозяйки приемного отделения с местом хранения чистого белья)",
+                  "Пом. 17 (Венткамера)",
+                  "Пом. 18 (Помещение ИТП)",
+                  "Пом. 24 (Помещение ИБП (мед. техника))",
+                  "Пом. 27 (Помещение транспортной службы)",
+                  "Пом. 33 (Форкамера)",
+                  "Пом. 56 (Помещение сестры-хозяйки с местом хранения чистого белья)",
+                  "Пом. 66 (Помещение контроля, комплектации и упаковки хирургических инструментов)",
+                  "Пом. 71 (Склад стерильных материалов)",
+                  "Помещение персонала ЦСО; Электрощитовая; Тамбур-шлюз с подпором воздуха; Лестничная клетка; Хозяйственное помещение; Помещение стирки и сушки МОП"
+            ]
+      },
+      {
+            "id": "f2",
+            "name": "1 этаж",
+            "rooms": [
+                  "Пом. 101а (Пост дежурной медсестры)",
+                  "Пом. 106 (Кабинет старшей медицинской сестры приемного отделения с местом хранения медикаментов)",
+                  "Пом. 109 (Кабинет врача-хирурга/микрохирурга)",
+                  "Пом. 111 (Кабинет заведующего приемного отделения)",
+                  "Пом. 112 (Ординаторская приемного отделения)",
+                  "Пом. 122 (Зона комфортного ожидания с постом дежурной медсестры)",
+                  "Пом. 131 (Смотровая урологическая)",
+                  "Пом. 133 (Смотровая зона зеленого и желтого потоков на 4 койки с постом медсестры на 1 рабочее место)",
+                  "Пом. 134 (Смотровая зона зеленого и желтого потоков на 4 койки с постом медсестры на 1 рабочее место)",
+                  "Пом. 135 (Процедурная)",
+                  "Пом. 137 (Туалет)",
+                  "Пом. 139 (Зона регистрации и распределения больных)",
+                  "Пом. 140 (Вестибюль)",
+                  "Пом. 146 (Смотровая зона красного потока на 6 коек с постами медсестер на 2 рабочих места)",
+                  "Пом. 147 (Кабинет УЗИ)",
+                  "Пом. 148 (Смотровая гинекологическая)",
+                  "Пом. 149 (Смотровая зона зеленого и желтого потоков на 5 коек с постом медсестры на 1 рабочее место)",
+                  "Пом. 150 (Помещение хранения медикаментов и расходных материалов)",
+                  "Пом. 158 (Процедурная колоноскопии)",
+                  "Пом. 159 (Вестибюль планового приема)",
+                  "Пом. 167 (Перевязочная гипсовая)",
+                  "Пом. 168 (Кабинет врача-травматолога)"
+            ]
+      },
+      {
+            "id": "f3",
+            "name": "2 этаж",
+            "rooms": [
+                  "Пом. 201 (Ординаторская)",
+                  "Пом. 202 (Помещение подготовки инфузионных систем)",
+                  "Пом. 204 (Зал ОРиТ на 14 коек (18 консолей, включая 4 койки для гемодиализа))",
+                  "Пом. 206 (Кладовая НДА)",
+                  "Пом. 215 (Кабинет старшей медсестры терапевтического ОРиТ с местом хранения медикаментов, НС и ПВ (10-суточный запас))",
+                  "Пом. 216 (Кабинет заведующего терапевтического ОРиТ)",
+                  "Пом. 217 (Кабинет среднего медицинского персонала)",
+                  "Пом. 218 (Помещение сестры-хозяйки терапевтического и хирургического ОРиТ с местом хранения чистого белья)",
+                  "Пом. 221 (Family-room / Помещение бесед с врачом)",
+                  "Пом. 222 (Кабинет заведующего хирургического ОРиТ)",
+                  "Пом. 223 (Кабинет старшей медсестры хирургического ОРиТ с местом хранения медикаментов)",
+                  "Пом. 230 (Шлюз)",
+                  "Пом. 231 (Ординаторская)",
+                  "Пом. 232 (Шлюз с постом медсестры)",
+                  "Пом. 233 (Изолятор ОРиТ на 1 койку (2 консоли))",
+                  "Пом. 234 (Слив)",
+                  "Пом. 236 (Зал ОРиТ на 18 коек (24 консоли))",
+                  "Пом. 238 (Кладовая НДА)",
+                  "Пом. 243 (Помещение подготовки инфузионных систем)",
+                  "Пом. 248 (Туалет)",
+                  "Пом. 249 (Помещение временного хранения трупов)",
+                  "Пом. 250 (Лифтовой холл с ПБЗ)",
+                  "Пом. 251 (Лестничная клетка)",
+                  "Пом. 253 (Ординаторская хирургического ОРиТ)",
+                  "Пом. 254 (Буфетная с оборудованием для мойки столовой посуды)",
+                  "Пом. 255 (Ординаторская терапевтического ОРиТ)",
+                  "Пом. 256 (Шлюз)"
+            ]
+      },
+      {
+            "id": "f4",
+            "name": "3 этаж",
+            "rooms": [
+                  "Пом. 301 (Коридор с постом медсестры)",
+                  "Пом. 301а (Пост дежурной медсестры)",
+                  "Пом. 303 (Туалет персонала)",
+                  "Пом. 304 (Санузел)",
+                  "Пом. 305 (Палата-изолятор на 1 койку (2 консоли))",
+                  "Пом. 306 (Палата на 2 койки (3 консоли))",
+                  "Пом. 307 (Санузел)",
+                  "Пом. 308 (Процедурная)",
+                  "Пом. 309 (Помещение хранения расходных материалов)",
+                  "Пом. 310 (Палата на 2 койки (3 консоли))",
+                  "Пом. 311 (Санузел)",
+                  "Пом. 312 (Санузел)",
+                  "Пом. 313 (Палата на 2 койки (3 консоли))",
+                  "Пом. 315 (Коридор)",
+                  "Пом. 316 (Ординаторская на 7 рабочих мест)",
+                  "Пом. 317 (Помещение хранения расходных материалов)",
+                  "Пом. 318 (Комната персонала)",
+                  "Пом. 319 (Кабинет заведующего отделением)",
+                  "Пом. 320 (Кабинет старшей медицинской сестры с местом хранения медикаментов)",
+                  "Пом. 321 (Помещение сестры-хозяйки с местом хранения чистого белья)",
+                  "Пом. 322 (Санузел)",
+                  "Пом. 323 (Family-room / Помещение бесед с врачом)",
+                  "Пом. 324 (Шлюз)",
+                  "Пом. 325 (Клизменная)",
+                  "Пом. 326 (Туалет)",
+                  "Пом. 327 (Шлюз)",
+                  "Пом. 328 (Коридор с постом медсестры)",
+                  "Пом. 328а (Пост дежурной медсестры)",
+                  "Пом. 329 (Санузел)",
+                  "Пом. 330 (Палата на 2 койки (3 консоли))",
+                  "Пом. 331 (Палата на 2 койки (3 консоли))",
+                  "Пом. 332 (Санузел)",
+                  "Пом. 333 (Санузел)",
+                  "Пом. 334 (Палата на 2 койки (3 консоли))",
+                  "Пом. 335 (Помещение хранения медикаментов и расходных материалов)",
+                  "Пом. 336 (Процедурная)",
+                  "Пом. 337 (Санузел)",
+                  "Пом. 338 (Палата на 2 койки (3 консоли))",
+                  "Пом. 339 (Туалет персонала)",
+                  "Пом. 340 (Палата на 2 койки)",
+                  "Пом. 341 (Санузел)",
+                  "Пом. 342 (Лестничная клетка)",
+                  "Пом. 343 (Санитарная комната)",
+                  "Пом. 344 (Душ персонала)",
+                  "Пом. 345 (Коридор)",
+                  "Пом. 346 (Малая операционная)",
+                  "Пом. 347 (Шлюз)",
+                  "Пом. 348 (Предоперационная)",
+                  "Пом. 349 (Санузел)",
+                  "Пом. 350 (Палата на 3 койки (4 консоли))",
+                  "Пом. 351 (Палата на 3 койки (4 консоли))",
+                  "Пом. 352 (Санузел)",
+                  "Пом. 353 (Санузел)",
+                  "Пом. 354 (Палата на 3 койки (4 консоли))",
+                  "Пом. 355 (Кабинет УЗИ)",
+                  "Пом. 356 (Помещение хранения расходных материалов)",
+                  "Пом. 357 (Лифтовой холл с ПБЗ)",
+                  "Пом. 358 (Лестничная клетка)",
+                  "Пом. 359 (Кроссовая)",
+                  "Пом. 360 (Смотровая гинекологическая)",
+                  "Пом. 361 (Перевязочная)",
+                  "Пом. 362 (Буфетная с оборудованием для мойки столовой посуды)",
+                  "Пом. 363 (Палата на 3 койки (4 консоли))",
+                  "Пом. 364 (Санузел)",
+                  "Пом. 365 (Санузел)",
+                  "Пом. 366 (Палата на 3 койки (4 консоли))",
+                  "Пом. 367 (Палата на 3 койки (4 консоли))",
+                  "Пом. 368 (Санузел)",
+                  "Пом. 369 (Санузел)",
+                  "Пом. 370 (Палата на 3 койки (4 консоли))",
+                  "Пом. 371 (Санитарная комната)",
+                  "Пом. 372 (Лестничная клетка)"
+            ]
+      },
+      {
+            "id": "f5",
+            "name": "4 этаж",
+            "rooms": [
+                  "Пом. 401 (Коридор с постом медсестры)",
+                  "Пом. 401а (Пост дежурной медсестры)",
+                  "Пом. 402 (Шлюз)",
+                  "Пом. 403 (Туалет персонала)",
+                  "Пом. 404 (Санузел)",
+                  "Пом. 405 (Палата-изолятор на 1 койку (2 консоли))",
+                  "Пом. 406 (Палата на 2 койки (3 консоли))",
+                  "Пом. 407 (Санузел)",
+                  "Пом. 408 (Процедурная)",
+                  "Пом. 409 (Помещение хранения расходных материалов)",
+                  "Пом. 410 (Палата на 2 койки (3 консоли))",
+                  "Пом. 411 (Санузел)",
+                  "Пом. 412 (Туалет персонала)",
+                  "Пом. 413 (Помещение уборочного инвентаря)",
+                  "Пом. 414 (Перевязочная)",
+                  "Пом. 415 (Палата на 2 койки (3 консоли))",
+                  "Пом. 416 (Санузел)",
+                  "Пом. 417 (Шлюз)",
+                  "Пом. 418 (Коридор)",
+                  "Пом. 419 (Помещение сестры-хозяйки с местом хранения чистого белья (хирургия и ССХ))",
+                  "Пом. 420 (Ординаторская (ССХ))",
+                  "Пом. 421 (Кабинет старшей медицинской сестры с местом хранения медикаментов (хирургия))",
+                  "Пом. 422 (Кабинет заведующего отделением (хирургия))",
+                  "Пом. 423 (Санузел)",
+                  "Пом. 424 (Family-room / Помещение бесед с врачом)",
+                  "Пом. 425 (Шлюз)",
+                  "Пом. 426 (Клизменная)",
+                  "Пом. 427 (Туалет)",
+                  "Пом. 428 (Шлюз)",
+                  "Пом. 429 (Коридор с постом медсестры)",
+                  "Пом. 429а (Пост дежурной медсестры)",
+                  "Пом. 430 (Кабинет старшей медицинской сестры с местом хранения медикаментов (ССХ))",
+                  "Пом. 431 (Кабинет заведующего отделением (ССХ))",
+                  "Пом. 432 (Палата на 2 койки (3 консоли))",
+                  "Пом. 433 (Санузел)",
+                  "Пом. 434 (Санузел)",
+                  "Пом. 435 (Палата на 2 койки (3 консоли))",
+                  "Пом. 436 (Помещение хранения медикаментов и расходных материалов)",
+                  "Пом. 437 (Процедурная)",
+                  "Пом. 438 (Санузел)",
+                  "Пом. 439 (Палата на 2 койки (3 консоли))",
+                  "Пом. 440 (Туалет персонала)",
+                  "Пом. 441 (Палата-изолятор на 1 койку (2 консоли) с резервом)",
+                  "Пом. 442 (Шлюз)",
+                  "Пом. 443 (Санузел)",
+                  "Пом. 444 (Лестничная клетка)",
+                  "Пом. 445 (Санитарная комната)",
+                  "Пом. 446 (Палата на 3 койки (4 консоли))",
+                  "Пом. 447 (Санузел)",
+                  "Пом. 448 (Санузел)",
+                  "Пом. 449 (Палата на 3 койки (4 консоли))",
+                  "Пом. 450 (Палата на 3 койки (4 консоли))",
+                  "Пом. 451 (Санузел)",
+                  "Пом. 452 (Кабинет функциональной диагностики)",
+                  "Пом. 453 (Перевязочная)",
+                  "Пом. 454 (Кабинет УЗИ)",
+                  "Пом. 455 (Помещение хранения расходных материалов)",
+                  "Пом. 456 (Лифтовой холл с ПБЗ)",
+                  "Пом. 457 (Лестничная клетка)",
+                  "Пом. 458 (Кроссовая)",
+                  "Пом. 459 (Ординаторская (хирургия))",
+                  "Пом. 460 (Комната персонала)",
+                  "Пом. 461 (Буфетная с оборудованием для мойки столовой посуды)",
+                  "Пом. 462 (Палата на 3 койки (4 консоли))",
+                  "Пом. 463 (Санузел)",
+                  "Пом. 464 (Санузел)",
+                  "Пом. 465 (Палата на 3 койки (4 консоли))",
+                  "Пом. 466 (Палата на 3 койки (4 консоли))",
+                  "Пом. 467 (Санузел)",
+                  "Пом. 468 (Санузел)",
+                  "Пом. 469 (Палата на 3 койки (4 консоли))",
+                  "Пом. 470 (Санитарная комната)",
+                  "Пом. 471 (Лестничная клетка)"
+            ]
+      },
+      {
+            "id": "f6",
+            "name": "5 этаж",
+            "rooms": [
+                  "Пом. 501 (Коридор с постом медсестры)",
+                  "Пом. 501а (Пост дежурной медсестры)",
+                  "Пом. 502 (Шлюз)",
+                  "Пом. 503 (Туалет персонала)",
+                  "Пом. 504 (Санузел)",
+                  "Пом. 505 (Палата-изолятор на 1 койку (2 консоли))",
+                  "Пом. 506 (Палата на 2 койки (3 консоли))",
+                  "Пом. 507 (Санузел)",
+                  "Пом. 508 (Процедурная)",
+                  "Пом. 509 (Помещение хранения расходных материалов)",
+                  "Пом. 510 (Палата на 2 койки (3 консоли))",
+                  "Пом. 511 (Санузел)",
+                  "Пом. 512 (Санузел)",
+                  "Пом. 513 (Палата на 2 койки (3 консоли))",
+                  "Пом. 514 (Санузел)",
+                  "Пом. 515 (Коридор)",
+                  "Пом. 516 (Комната персонала)",
+                  "Пом. 517 (Ординаторская на 6 рабочих мест)",
+                  "Пом. 518 (Помещение сестры-хозяйки с местом хранения чистого белья)",
+                  "Пом. 519 (Перевязочная септическая)",
+                  "Пом. 520 (Кабинет заведующего отделением)",
+                  "Пом. 521 (Кабинет старшей медицинской сестры с местом хранения медикаментов)",
+                  "Пом. 522 (Санузел)",
+                  "Пом. 523 (Family-room / Помещение бесед с врачом)",
+                  "Пом. 524 (Шлюз)",
+                  "Пом. 525 (Клизменная)",
+                  "Пом. 526 (Туалет)",
+                  "Пом. 527 (Шлюз)",
+                  "Пом. 528 (Коридор с постом медсестры)",
+                  "Пом. 528а (Пост дежурной медсестры)",
+                  "Пом. 529 (Санузел)",
+                  "Пом. 530 (Палата на 2 койки (3 консоли))",
+                  "Пом. 531 (Палата на 2 койки (3 консоли))",
+                  "Пом. 532 (Санузел)",
+                  "Пом. 533 (Санузел)",
+                  "Пом. 534 (Палата на 2 койки (3 консоли))",
+                  "Пом. 535 (Помещение хранения медикаментов и расходных материалов)",
+                  "Пом. 536 (Процедурная)",
+                  "Пом. 537 (Санузел)",
+                  "Пом. 538 (Палата на 2 койки (3 консоли))",
+                  "Пом. 539 (Туалет персонала)",
+                  "Пом. 540 (Палата на 2 койки)",
+                  "Пом. 541 (Санузел)",
+                  "Пом. 542 (Лестничная клетка)",
+                  "Пом. 543 (Санитарная комната)",
+                  "Пом. 544 (Душ персонала)",
+                  "Пом. 545 (Коридор)",
+                  "Пом. 546 (Палата на 3 койки (4 консоли))",
+                  "Пом. 547 (Санузел)",
+                  "Пом. 548 (Санузел)",
+                  "Пом. 549 (Палата на 3 койки (4 консоли))",
+                  "Пом. 550 (Палата на 3 койки (4 консоли))",
+                  "Пом. 551 (Санузел)",
+                  "Пом. 552 (Санузел)",
+                  "Пом. 553 (Палата на 3 койки (4 консоли))",
+                  "Пом. 554 (Перевязочная асептическая)",
+                  "Пом. 555 (Помещение хранения расходных материалов)",
+                  "Пом. 556 (Лифтовой холл с ПБЗ)",
+                  "Пом. 557 (Лестничная клетка)",
+                  "Пом. 558 (Кроссовая)",
+                  "Пом. 559 (Процедурная колоноскопии)",
+                  "Пом. 560 (Туалет)",
+                  "Пом. 561 (Шлюз)",
+                  "Пом. 562 (Помещение мойки эндоскопов)",
+                  "Пом. 563 (Буфетная с оборудованием для мойки столовой посуды)",
+                  "Пом. 564 (Палата на 3 койки (4 консоли))",
+                  "Пом. 565 (Санузел)",
+                  "Пом. 566 (Санузел)",
+                  "Пом. 567 (Палата на 3 койки (4 консоли))",
+                  "Пом. 568 (Палата на 3 койки (4 консоли))",
+                  "Пом. 569 (Санузел)",
+                  "Пом. 570 (Санузел)",
+                  "Пом. 571 (Палата на 3 койки (4 консоли))",
+                  "Пом. 572 (Санитарная комната)",
+                  "Пом. 573 (Лестничная клетка)"
+            ]
+      },
+      {
+            "id": "f7",
+            "name": "6 этаж",
+            "rooms": [
+                  "Пом. 601 (Коридор с постом медсестры)",
+                  "Пом. 601а (Пост дежурной медсестры)",
+                  "Пом. 602 (Шлюз)",
+                  "Пом. 603 (Туалет персонала)",
+                  "Пом. 604 (Палата-изолятор на 1 койку (2 консоли))",
+                  "Пом. 605 (Санузел)",
+                  "Пом. 606 (Палата на 2 койки (3 консоли))",
+                  "Пом. 607 (Санузел)",
+                  "Пом. 608 (Процедурная)",
+                  "Пом. 609 (Помещение хранения расходных материалов)",
+                  "Пом. 610 (Палата на 2 койки (3 консоли))",
+                  "Пом. 611 (Санузел)",
+                  "Пом. 612 (Санузел)",
+                  "Пом. 613 (Палата на 2 койки (3 консоли))",
+                  "Пом. 614 (Шлюз)",
+                  "Пом. 615 (Коридор)",
+                  "Пом. 616 (Ординаторская на 6 рабочих мест)",
+                  "Пом. 617 (Комната персонала)",
+                  "Пом. 618 (Помещение сестры-хозяйки с местом хранения чистого белья)",
+                  "Пом. 619 (Перевязочная)",
+                  "Пом. 620 (Кабинет заведующего отделением)",
+                  "Пом. 621 (Кабинет старшей медицинской сестры с местом хранения медикаментов)",
+                  "Пом. 622 (Санузел)",
+                  "Пом. 623 (Family-room / Помещение бесед с врачом)",
+                  "Пом. 624 (Шлюз)",
+                  "Пом. 625 (Клизменная)",
+                  "Пом. 626 (Туалет)",
+                  "Пом. 627 (Шлюз)",
+                  "Пом. 628 (Коридор с постом медсестры)",
+                  "Пом. 628а (Пост дежурной медсестры)",
+                  "Пом. 629 (Санузел)",
+                  "Пом. 630 (Палата на 2 койки (3 консоли))",
+                  "Пом. 631 (Палата на 2 койки (3 консоли))",
+                  "Пом. 632 (Санузел)",
+                  "Пом. 633 (Санузел)",
+                  "Пом. 634 (Палата на 2 койки (3 консоли))",
+                  "Пом. 635 (Процедурная)",
+                  "Пом. 636 (Помещение хранения медикаментов и расходных материалов)",
+                  "Пом. 637 (Санузел)",
+                  "Пом. 638 (Палата на 2 койки (3 консоли))",
+                  "Пом. 639 (Туалет персонала)",
+                  "Пом. 640 (Палата на 2 койки)",
+                  "Пом. 641 (Санузел)",
+                  "Пом. 642 (Лестничная клетка)",
+                  "Пом. 643 (Коридор)",
+                  "Пом. 644 (Душ персонала)",
+                  "Пом. 645 (Санитарная комната)",
+                  "Пом. 646 (Палата на 3 койки (4 консоли))",
+                  "Пом. 647 (Санузел)",
+                  "Пом. 648 (Санузел)",
+                  "Пом. 649 (Палата на 3 койки (4 консоли))",
+                  "Пом. 650 (Палата на 3 койки (4 консоли))",
+                  "Пом. 651 (Санузел)",
+                  "Пом. 652 (Санузел)",
+                  "Пом. 653 (Палата на 3 койки (4 консоли))",
+                  "Пом. 654 (Помещение сестры-хозяйки с местом хранения чистого белья)",
+                  "Пом. 655 (Лифтовой холл с ПБЗ)",
+                  "Пом. 656 (Помещение хранения расходных материалов)",
+                  "Пом. 657 (Лестничная клетка)",
+                  "Пом. 658 (Кроссовая)",
+                  "Пом. 659 (Предоперационная)",
+                  "Пом. 660 (Шлюз)",
+                  "Пом. 661 (Малая операционная)",
+                  "Пом. 662 (Буфетная с оборудованием для мойки столовой посуды)",
+                  "Пом. 663 (Палата на 3 койки (4 консоли))",
+                  "Пом. 664 (Санузел)",
+                  "Пом. 665 (Санузел)",
+                  "Пом. 666 (Палата на 3 койки (4 консоли))",
+                  "Пом. 667 (Палата на 3 койки (4 консоли))",
+                  "Пом. 668 (Санузел)",
+                  "Пом. 669 (Санузел)",
+                  "Пом. 670 (Палата на 3 койки (4 консоли))",
+                  "Пом. 671 (Санитарная комната)",
+                  "Пом. 672 (Лестничная клетка)"
+            ]
+      },
+      {
+            "id": "f8",
+            "name": "7 этаж",
+            "rooms": [
+                  "Пом. 702 (Коридор)",
+                  "Пом. 705 (Инструментально-материальная)",
+                  "Пом. 706 (Наркозная)",
+                  "Пом. 710 (Наркозная)",
+                  "Пом. 712 (Наркозная)",
+                  "Пом. 713 (Предоперационная)",
+                  "Пом. 716 (Наркозная)",
+                  "Пом. 719 (Инструментально-материальная)",
+                  "Пом. 720 (Отсек для хранения специальной одежды)",
+                  "Пом. 722 (Отсек для хранения рабочей одежды)",
+                  "Пом. 734 (Комната операционных сестер)",
+                  "Пом. 735 (Комната сестер-анестезисток)",
+                  "Пом. 737 (Кабинет заведующего и старшей медсестры операционного блока с местом хранения медикаментов)",
+                  "Пом. 741а (Комната управления)",
+                  "Пом. 742 (Наркозная)",
+                  "Пом. 743 (Предоперационная)",
+                  "Пом. 744 (Операционная №5 (ангиографическая))",
+                  "Пом. 746 (Наркозная)",
+                  "Пом. 748 (Наркозная)",
+                  "Пом. 751 (Предоперационная)",
+                  "Пом. 752 (Наркозная)",
+                  "Пом. 753 (Операционная №8 (общехирургическая))",
+                  "Пом. 754 (Помещение разборки и мытья инструментов)",
+                  "Пом. 755 (Помещение экстренной стерилизационной)",
+                  "Пом. 756 (Санитарная комната / помещение временного хранения послеоперационных отходов)",
+                  "Пом. 757 (Лестничная клетка)",
+                  "Пом. 758 (Шлюз)",
+                  "Пом. 759 (Шлюз)",
+                  "Пом. 762 (Наркозная)"
+            ]
+      },
+      {
+            "id": "f9",
+            "name": "Технический этаж (8 этаж)",
+            "rooms": [
+                  "Вентиляционные камеры и вентиляционные шахты (в т.ч. системы В7.17, В7.18, К(ц)2, В(ц)2), зона трапов дренажной канализации Д1/Д2"
+            ]
+      }
+],
       contractors: ['ООО «А1»', 'М Сити', 'Интехника'],
       reps: [
-        { contractor: 'ООО «А1»', name: 'Иванов И.И.' },
+        { contractor: 'ООО «А1»', name: 'Рогозенко М.А.' },
         { contractor: 'М Сити', name: 'Петров П.П.' }
       ],
-      engineers: ['Басалаев А.А.', 'Сидоров С.С.'],
+      engineers: ['Минякина И.В.', 'Басалаев А.А.'],
       managers: ['Руководитель проекта'],
+      users: [],
       templates: [
         'Не заделана проходка инженерных сетей',
         'Повреждение покраски / отслоение покрытия',
@@ -574,7 +1033,7 @@
         main: 'https://drive.google.com/drive/folders/1GrM-yihaDAujNkZrWln5e1D7YgbHc-q3',
         photos: 'https://drive.google.com/drive/folders/1I3IpNYQneqQuTlTVyrUYOKCDuKZhb0ub',
         defects: 'https://drive.google.com/drive/folders/1avSJxNmQ7Gsd2eV4PUQNntl8BdSLEjM3',
-        scriptUrl: 'https://script.google.com/macros/s/AKfycbwVnDasFGGsEftZlTzRyoCjl-vs9oZprlXFirorrKS8egeG2k-zwLK3MPhPG5NFSVsJ_Q/exec'
+        scriptUrl: 'https://script.google.com/macros/s/AKfycbzuUnSvwc6ULFVP-ath0ju1GvuMAj0f0uDxJ_FfwC0OnENma7zbGN1b5SVjED5MRxCR8g/exec'
       },
       defects: [{
         id: 1,
@@ -589,7 +1048,8 @@
         desc: 'Не закреплён датчик АПС на потолке',
         status: 'Открыто',
         photoIds: [],
-        photoUrls: []
+        photoUrls: [],
+        synced: false
       }]
     };
 
@@ -619,7 +1079,7 @@
       el.textContent = message;
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
     function openLightbox(src) {
@@ -678,6 +1138,29 @@
       });
     }
 
+    function getTelegramUserId() {
+      const u = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
+      return u && u.id ? String(u.id).trim() : '';
+    }
+
+    function applyServerUserRole(currentUser) {
+      if (!currentUser || !currentUser.role) return;
+      const normalizedRole = currentUser.role === 'director' ? 'manager' : currentUser.role;
+      if (!['sk', 'contractor', 'manager'].includes(normalizedRole)) return;
+
+      state.role = normalizedRole;
+      state.roleLocked = Boolean(currentUser.matched);
+      state.boundUserName = currentUser.name ? String(currentUser.name) : '';
+
+      if (normalizedRole === 'contractor' && currentUser.contractor) {
+        if (!state.contractors.includes(currentUser.contractor)) {
+          state.contractors.push(currentUser.contractor);
+        }
+        state.activeContractor = currentUser.contractor;
+      }
+      saveLocal();
+    }
+
     function currentActorLabel() {
       const tgUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
       const tgName = tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : '';
@@ -693,7 +1176,33 @@
       if (!photoUrls.length && typeof d.photoUrl === 'string' && d.photoUrl.trim()) {
         d.photoUrl.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).forEach(u => photoUrls.push(u));
       }
-      return { ...d, photoIds, photoUrls };
+      return { synced: Boolean(d.synced), ...d, photoIds, photoUrls };
+    }
+
+    function mergeExplicationFloors(baseFloors, savedFloors) {
+      const result = clone(baseFloors);
+      const map = new Map(result.map(f => [f.name.trim().toLowerCase(), f]));
+      validArray(savedFloors).forEach(sf => {
+        if (!sf || !sf.name) return;
+        const key = String(sf.name).trim().toLowerCase();
+        // Пропускаем устаревший демо-шаблон из 2 тестовых комнат, если он не содержит других комнат
+        const rooms = validArray(sf.rooms).map(String).filter(Boolean);
+        const isOldDemoOnly = rooms.length > 0 && rooms.every(r =>
+          ['Пом. 101 (Холл)', 'Пом. 102 (Кабинет)', 'Пом. 201 (Коридор)', 'Пом. 204 (Процедурная)'].includes(r)
+        );
+        if (isOldDemoOnly) return;
+        const target = map.get(key);
+        if (target) {
+          rooms.forEach(r => {
+            if (!target.rooms.includes(r)) target.rooms.push(r);
+          });
+        } else {
+          const added = { id: sf.id || ('f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)), name: String(sf.name).trim(), rooms };
+          result.push(added);
+          map.set(key, added);
+        }
+      });
+      return result;
     }
 
     function loadState() {
@@ -711,14 +1220,15 @@
         return {
           ...clone(DEFAULT_STATE),
           ...parsed,
-          floors: validArray(parsed.floors),
+          floors: mergeExplicationFloors(DEFAULT_STATE.floors, validArray(parsed.floors)),
           contractors: validArray(parsed.contractors),
           reps: validArray(parsed.reps),
           engineers: validArray(parsed.engineers),
           managers: validArray(parsed.managers),
+          users: validArray(parsed.users),
           templates: validArray(parsed.templates),
           defects: validArray(parsed.defects).map(normalizeDefect),
-          drive: { ...DEFAULT_STATE.drive, ...(parsed.drive || {}) }
+          drive: { ...DEFAULT_STATE.drive, ...(parsed.drive || {}), scriptUrl: (parsed.drive && parsed.drive.scriptUrl && String(parsed.drive.scriptUrl).trim()) || DEFAULT_STATE.drive.scriptUrl }
         };
       } catch (error) {
         console.warn('Повреждённые локальные данные заменены исходными', error);
@@ -892,7 +1402,7 @@
       el.className = 'sync-status' + (tone ? ' ' + tone : '');
     }
 
-    function queueDriveSync({ delay = 400 } = {}) {
+    function queueDriveSync({ delay = 350 } = {}) {
       clearTimeout(syncTimer);
       if (!state.drive.scriptUrl) {
         setSyncStatus('Google Диск не подключён');
@@ -908,7 +1418,7 @@
         mode: 'cors',
         redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ...payload, tgUserId: getTelegramUserId() })
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const text = await response.text();
@@ -925,16 +1435,18 @@
       }
     }
 
-    function mergeRemoteDefects(remoteDefects) {
-      if (!Array.isArray(remoteDefects) || !remoteDefects.length) return false;
+    async function mergeRemoteDefects(remoteDefects) {
+      if (!Array.isArray(remoteDefects)) return false;
       const pendingIds = getPendingIdSet();
       const localMap = new Map(state.defects.map(d => [String(d.id), d]));
+      const remoteIds = new Set();
       let changed = false;
 
       for (const r of remoteDefects) {
         if (!r || (!r.desc && !r.floor && !r.room)) continue;
-        const key = String(r.id || '');
+        const key = String(r.id ?? '').trim();
         if (!key) continue;
+        remoteIds.add(key);
 
         if (r.floor && !state.floors.some(f => f.name === r.floor)) {
           state.floors.push({ id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name: String(r.floor), rooms: [] });
@@ -974,11 +1486,16 @@
             desc: String(r.desc || ''),
             status: String(r.status || 'Открыто'),
             photoIds: [],
-            photoUrls: remoteUrls
+            photoUrls: remoteUrls,
+            synced: true
           });
           changed = true;
         } else if (!pendingIds.has(key)) {
-          if (remoteUrls.length && JSON.stringify(existing.photoUrls) !== JSON.stringify(remoteUrls)) {
+          if (!existing.synced) {
+            existing.synced = true;
+            changed = true;
+          }
+          if (JSON.stringify(existing.photoUrls) !== JSON.stringify(remoteUrls) && (remoteUrls.length || !existing.photoIds.length)) {
             existing.photoUrls = remoteUrls;
             changed = true;
           }
@@ -990,7 +1507,36 @@
             existing.desc = String(r.desc);
             changed = true;
           }
+          if (r.floor && existing.floor !== r.floor) {
+            existing.floor = String(r.floor);
+            changed = true;
+          }
+          if (r.room && existing.room !== r.room) {
+            existing.room = String(r.room);
+            changed = true;
+          }
+          if (r.dueDate !== undefined && existing.dueDate !== String(r.dueDate || '').slice(0, 10)) {
+            existing.dueDate = String(r.dueDate || '').slice(0, 10);
+            changed = true;
+          }
         }
+      }
+
+      // Удаляем с устройства те ранее синхронизированные записи, которые были удалены в Google Таблице
+      const kept = [];
+      for (const d of state.defects) {
+        const key = String(d.id);
+        if (d.synced && !pendingIds.has(key) && !remoteIds.has(key)) {
+          for (const pKey of validArray(d.photoIds)) {
+            await deletePhoto(pKey);
+          }
+          changed = true;
+        } else {
+          kept.push(d);
+        }
+      }
+      if (kept.length !== state.defects.length) {
+        state.defects = kept;
       }
 
       if (changed) {
@@ -1001,7 +1547,10 @@
     }
 
     async function pullFromDrive() {
-      const response = await fetch(state.drive.scriptUrl, {
+      const tgId = getTelegramUserId();
+      const sep = state.drive.scriptUrl.includes('?') ? '&' : '?';
+      const url = tgId ? (state.drive.scriptUrl + sep + 'tgUserId=' + encodeURIComponent(tgId)) : state.drive.scriptUrl;
+      const response = await fetch(url, {
         method: 'GET',
         mode: 'cors',
         redirect: 'follow'
@@ -1009,8 +1558,16 @@
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const result = await response.json();
       if (result.ok === false) throw new Error(result.error || 'Ошибка чтения таблицы');
-      const updated = mergeRemoteDefects(result.defects);
-      if (updated) renderAll();
+      if (result.currentUser) {
+        applyServerUserRole(result.currentUser);
+      }
+      if (Array.isArray(result.users)) {
+        state.users = result.users;
+        syncUsersToLocalDirectories(result.users);
+        saveLocal();
+      }
+      await mergeRemoteDefects(result.defects);
+      renderAll();
       return Array.isArray(result.defects) ? result.defects.length : 0;
     }
 
@@ -1018,7 +1575,7 @@
       const defect = state.defects.find(d => String(d.id) === String(act.id));
 
       if (act.type === 'createDefect') {
-        if (!defect) return;
+        if (!defect) return {};
         const photosData = [];
         for (const pKey of validArray(defect.photoIds)) {
           try {
@@ -1042,20 +1599,21 @@
           photo: photosData[0] || '',
           photos: photosData
         });
+        defect.synced = true;
         if (res) {
           const urls = validArray(res.photoUrls).map(String).filter(Boolean);
           if (!urls.length && res.photoUrl) urls.push(String(res.photoUrl));
           if (urls.length) {
             defect.photoUrls = [...new Set([...validArray(defect.photoUrls), ...urls])];
-            saveLocal();
           }
         }
-        return;
+        saveLocal();
+        return res || {};
       }
 
       if (act.type === 'updateStatus') {
         const snapshot = defect || act.defect || {};
-        await postToScript({
+        const res = await postToScript({
           action: 'updateStatus',
           id: act.id,
           oldStatus: act.oldStatus || '',
@@ -1075,11 +1633,15 @@
             photoUrls: validArray(snapshot.photoUrls)
           }
         });
-        return;
+        if (defect) {
+          defect.synced = true;
+          saveLocal();
+        }
+        return res || {};
       }
 
       if (act.type === 'updateDefect') {
-        if (!defect) return;
+        if (!defect) return {};
         const newPhotosData = [];
         for (const pKey of validArray(act.newPhotoKeys)) {
           try {
@@ -1105,23 +1667,24 @@
           photoUrls: validArray(defect.photoUrls),
           newPhotos: newPhotosData
         });
+        defect.synced = true;
         if (res) {
           const urls = validArray(res.photoUrls).map(String).filter(Boolean);
-          if (urls.length) {
-            defect.photoUrls = urls;
-            saveLocal();
-          }
+          if (urls.length) defect.photoUrls = urls;
         }
-        return;
+        saveLocal();
+        return res || {};
       }
 
       if (act.type === 'deleteDefect') {
-        await postToScript({
+        return await postToScript({
           action: 'deleteDefect',
           id: act.id,
           defect: act.defect || null
         });
       }
+
+      return {};
     }
 
     async function syncWithDrive({ pull = true, silentToast = true } = {}) {
@@ -1137,12 +1700,16 @@
       }
       syncInProgress = true;
       setSyncStatus('Синхронизация…');
+      let lastTelegramWarning = '';
       try {
         while (true) {
           const actions = getPendingActions();
           if (!actions.length) break;
           const head = actions[0];
-          await processSingleAction(head);
+          const res = await processSingleAction(head);
+          if (res && res.telegramError) {
+            lastTelegramWarning = String(res.telegramError);
+          }
           const latest = getPendingActions();
           latest.shift();
           setPendingActions(latest);
@@ -1155,9 +1722,14 @@
 
         safeStorageSet(SYNC_PENDING_KEY, 'false');
         const suffix = remoteCount !== null ? ' (в таблице: ' + remoteCount + ')' : '';
-        setSyncStatus('Синхронизировано: ' + new Date().toLocaleTimeString('ru-RU') + suffix, 'ok');
+        if (lastTelegramWarning) {
+          setSyncStatus('В таблицу записано, но Telegram вернул ошибку: ' + lastTelegramWarning, 'error');
+          showToast('В таблицу сохранено, ошибка Telegram: ' + lastTelegramWarning);
+        } else {
+          setSyncStatus('Синхронизировано: ' + new Date().toLocaleTimeString('ru-RU') + suffix, 'ok');
+          if (!silentToast) showToast('Синхронизация выполнена');
+        }
         renderList();
-        if (!silentToast) showToast('Синхронизация выполнена');
         return true;
       } catch (error) {
         console.error('Ошибка синхронизации', error);
@@ -1298,7 +1870,7 @@
       const d = state.defects[idx];
       const ok = await openModal({
         title: 'Удаление замечания',
-        text: 'Удалить замечание («' + d.floor + ' • ' + d.room + '»: ' + d.desc.slice(0, 80) + ') вместе с прикреплёнными фото?',
+        text: 'Удалить замечание («' + d.floor + ' • ' + d.room + '»: ' + d.desc.slice(0, 80) + ') из приложения и Google Таблицы?',
         okText: 'Удалить'
       });
       if (!ok) return;
@@ -1316,8 +1888,9 @@
       renderAll();
 
       if (state.drive.scriptUrl) {
-        showToast('Удаление синхронизируется с таблицей…');
-        await syncWithDrive({ pull: false });
+        showToast('Удаление из Google Таблицы…');
+        const synced = await syncWithDrive({ pull: false });
+        if (synced) showToast('Замечание удалено из приложения и таблицы');
       } else {
         showToast('Замечание удалено локально');
       }
@@ -1338,7 +1911,23 @@
     function applyRoleUI() {
       const isSK = state.role === 'sk';
       const isContractor = state.role === 'contractor';
-      document.getElementById('contractorSelect').classList.toggle('hidden', !isContractor);
+      const locked = Boolean(state.roleLocked);
+
+      const roleSel = document.getElementById('roleSelect');
+      const contSel = document.getElementById('contractorSelect');
+      roleSel.classList.toggle('hidden', locked);
+      contSel.classList.toggle('hidden', !isContractor || locked);
+
+      const subEl = document.querySelector('header .sub');
+      if (subEl) {
+        if (locked) {
+          const roleName = isSK ? 'Инженер СК' : (isContractor ? ('Подрядчик: ' + state.activeContractor) : 'Директор (просмотр)');
+          subEl.textContent = (state.boundUserName ? state.boundUserName + ' • ' : '') + roleName;
+        } else {
+          subEl.textContent = 'Приёмка помещений и замечания';
+        }
+      }
+
       document.getElementById('filterContractor').classList.toggle('hidden', isContractor);
       if (isContractor) {
         document.getElementById('filterContractor').value = '';
@@ -1427,6 +2016,13 @@
       const prevRepSel = repSel.value;
       repSel.innerHTML = state.contractors.map(c => optionHTML(c)).join('');
       if (prevRepSel && state.contractors.includes(prevRepSel)) repSel.value = prevRepSel;
+
+      const userContSel = document.getElementById('userContractorSelect');
+      if (userContSel) {
+        const prevUserCont = userContSel.value;
+        userContSel.innerHTML = optionHTML('', '— Без подрядчика (СК / Директор) —') + state.contractors.map(c => optionHTML(c)).join('');
+        if (prevUserCont && state.contractors.includes(prevUserCont)) userContSel.value = prevUserCont;
+      }
     }
 
     function populateAddRooms() {
@@ -1516,8 +2112,14 @@
             newPhotoKeys: newlyAddedPhotoKeys,
             changedBy: currentActorLabel()
           });
-          if (state.drive.scriptUrl) queueDriveSync({ delay: 200 });
-          showToast(oldStatus !== existing.status ? 'Сохранено, уведомление о статусе отправляется…' : 'Замечание обновлено');
+          resetDefectForm();
+          switchTab('list');
+          if (state.drive.scriptUrl) {
+            showToast(oldStatus !== existing.status ? 'Сохранено, отправка уведомления…' : 'Сохранение в таблицу…');
+            await syncWithDrive({ pull: false });
+          } else {
+            showToast('Замечание обновлено локально');
+          }
         } else {
           state.defects.unshift({
             id: targetId,
@@ -1532,16 +2134,20 @@
             desc,
             status: 'Открыто',
             photoIds: finalPhotoIds,
-            photoUrls: []
+            photoUrls: [],
+            synced: false
           });
           if (!saveLocal()) return;
           enqueueAction({ type: 'createDefect', id: String(targetId) });
-          if (state.drive.scriptUrl) queueDriveSync({ delay: 200 });
-          showToast('Замечание сохранено');
+          resetDefectForm();
+          switchTab('list');
+          if (state.drive.scriptUrl) {
+            showToast('Замечание сохранено, отправка на сервер…');
+            await syncWithDrive({ pull: false });
+          } else {
+            showToast('Замечание сохранено локально');
+          }
         }
-
-        resetDefectForm();
-        switchTab('list');
       } catch (error) {
         console.error('Не удалось сохранить замечание', error);
         showToast('Ошибка сохранения: ' + error.message);
@@ -1550,10 +2156,10 @@
       }
     }
 
-    function updateStatus(id, newStatus) {
+    async function updateStatus(id, newStatus) {
       const d = state.defects.find(x => String(x.id) === String(id));
       if (!d) return;
-      if (state.role === 'contractor' && (d.contractor !== state.activeContractor || newStatus !== 'На проверке')) return;
+      if (state.role === 'contractor' && (d.contractor !== state.activeContractor || !['В работе', 'На проверке'].includes(newStatus))) return;
       if (!['sk', 'contractor'].includes(state.role)) return;
 
       const oldStatus = d.status;
@@ -1575,7 +2181,7 @@
 
       if (state.drive.scriptUrl) {
         showToast('Статус «' + newStatus + '» — отправка в Telegram…');
-        syncWithDrive({ pull: false });
+        await syncWithDrive({ pull: false });
       } else {
         showToast('Статус обновлён локально (подключите Apps Script для Telegram)');
       }
@@ -1608,7 +2214,12 @@
         const idStr = escapeHTML(d.id);
         let actions = '';
         if (state.role === 'contractor' && d.contractor === state.activeContractor && d.status !== 'Устранено') {
-          actions += '<button type="button" class="btn-primary btn-sm" data-action="status" data-id="' + idStr + '" data-status="На проверке">Отправить на проверку</button>';
+          if (d.status === 'Открыто') {
+            actions += '<button type="button" class="btn-outline btn-sm" data-action="status" data-id="' + idStr + '" data-status="В работе">Взять в работу</button>';
+          }
+          if (d.status !== 'На проверке') {
+            actions += '<button type="button" class="btn-primary btn-sm" data-action="status" data-id="' + idStr + '" data-status="На проверке">Отправить на проверку</button>';
+          }
         }
         if (state.role === 'sk') {
           if (d.status !== 'Устранено') {
@@ -1640,11 +2251,13 @@
             ).join('') + '</div>'
           : '';
 
+        const photoCount = Math.max(pIds.length, pUrls.length);
+
         return '<div class="card col">' +
           '<div class="row space-between"><strong>' + syncBadge + escapeHTML(d.floor) + ' • ' + escapeHTML(d.room) + '</strong><span class="badge ' + statusClass(d.status) + '">' + escapeHTML(d.status) + '</span></div>' +
           '<div>' + escapeHTML(d.desc) + '</div>' +
           '<div class="sub">' + escapeHTML(d.system) + ' | ' + escapeHTML(d.contractor) + ' (' + escapeHTML(d.rep) + ') | СК: ' + escapeHTML(d.engineer) + '</div>' +
-          '<div class="sub">Создано: ' + escapeHTML(d.date) + (d.dueDate ? ' • Срок: ' + escapeHTML(d.dueDate) : '') + (pIds.length ? ' • Фото: ' + pIds.length : '') + '</div>' +
+          '<div class="sub">Создано: ' + escapeHTML(d.date) + (d.dueDate ? ' • Срок: ' + escapeHTML(d.dueDate) : '') + (photoCount ? ' • Фото: ' + photoCount : '') + '</div>' +
           photosGridHtml +
           linksHtml +
           (actions ? '<div class="row" style="margin-top:4px;">' + actions + '</div>' : '') +
@@ -1698,6 +2311,21 @@
         '</div>'
       ).join('');
 
+      const tgUsersBox = document.getElementById('tgUsersList');
+      if (tgUsersBox) {
+        tgUsersBox.innerHTML = state.users.length
+          ? state.users.map((u, i) =>
+              '<div class="floor-item row space-between">' +
+                '<div class="col" style="gap:2px;">' +
+                  '<strong>' + escapeHTML(u.fio || 'Без ФИО') + ' <span class="badge st-check">' + escapeHTML(u.role || '') + '</span></strong>' +
+                  '<span class="sub">ID: ' + escapeHTML(u.tgId || 'не указан') + (u.phone ? ' • Тел: ' + escapeHTML(u.phone) : '') + (u.contractor ? ' • ' + escapeHTML(u.contractor) : '') + '</span>' +
+                '</div>' +
+                '<button type="button" class="btn-danger btn-sm" data-action="delete-tg-user" data-idx="' + i + '">×</button>' +
+              '</div>'
+            ).join('')
+          : '<div class="sub">Список участников пуст. Добавьте первого участника выше или заполните вкладку «Участники» в Google Таблице.</div>';
+      }
+
       document.getElementById('contractorsList').innerHTML = state.contractors.map((c, i) => '<div class="row space-between"><span>' + escapeHTML(c) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="contractors" data-idx="' + i + '">×</button></div>').join('');
       document.getElementById('repsList').innerHTML = state.reps.map((r, i) => '<div class="row space-between"><span>' + escapeHTML(r.name) + ' (' + escapeHTML(r.contractor) + ')</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="reps" data-idx="' + i + '">×</button></div>').join('');
       document.getElementById('engineersList').innerHTML = state.engineers.map((e, i) => '<div class="row space-between"><span>' + escapeHTML(e) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="engineers" data-idx="' + i + '">×</button></div>').join('');
@@ -1707,6 +2335,116 @@
       document.getElementById('drivePhotos').value = state.drive.photos;
       document.getElementById('driveDefects').value = state.drive.defects;
       document.getElementById('appsScriptUrl').value = state.drive.scriptUrl || '';
+    }
+
+    function syncUsersToLocalDirectories(usersArr) {
+      validArray(usersArr).forEach(u => {
+        const fio = String(u.fio || '').trim();
+        const contractor = String(u.contractor || '').trim();
+        const role = String(u.role || '').trim().toLowerCase();
+        if (contractor && !state.contractors.includes(contractor)) {
+          state.contractors.push(contractor);
+        }
+        if (!fio) return;
+        if (role.includes('инженер') || role === 'sk') {
+          if (!state.engineers.includes(fio)) state.engineers.push(fio);
+        } else if (role.includes('директор') || role.includes('руководител') || role === 'director' || role === 'manager') {
+          if (!state.managers.includes(fio)) state.managers.push(fio);
+        } else if (contractor) {
+          if (!state.reps.some(r => r.contractor === contractor && r.name === fio)) {
+            state.reps.push({ contractor, name: fio });
+          }
+        }
+      });
+    }
+
+    async function saveTgUser() {
+      const tgId = document.getElementById('userTgIdInput').value.trim();
+      const phone = document.getElementById('userPhoneInput').value.trim();
+      const fio = document.getElementById('userFioInput').value.trim();
+      const contractor = document.getElementById('userContractorSelect').value;
+      const role = document.getElementById('userRoleSelect').value;
+
+      if (!tgId && !fio) {
+        return showToast('Укажите Telegram ID или ФИО участника');
+      }
+      if (role === 'Подрядчик' && !contractor) {
+        return showToast('Для роли «Подрядчик» выберите организацию');
+      }
+
+      const btn = document.getElementById('btnSaveTgUser');
+      btn.disabled = true;
+      try {
+        const idx = state.users.findIndex(u => tgId && String(u.tgId).trim() === tgId);
+        const rec = { tgId, phone, fio, contractor, role, note: '' };
+        if (idx !== -1) state.users[idx] = rec;
+        else state.users.push(rec);
+
+        syncUsersToLocalDirectories(state.users);
+        saveLocal();
+
+        document.getElementById('userTgIdInput').value = '';
+        document.getElementById('userPhoneInput').value = '';
+        document.getElementById('userFioInput').value = '';
+        renderAll();
+
+        if (state.drive.scriptUrl) {
+          const res = await postToScript({
+            action: 'saveUser',
+            userTgId: tgId,
+            phone,
+            fio,
+            contractor,
+            role
+          });
+          if (res && Array.isArray(res.users)) {
+            state.users = res.users;
+            syncUsersToLocalDirectories(res.users);
+            saveLocal();
+            renderAll();
+          }
+          showToast('Участник записан на вкладку «Участники» в таблице');
+        } else {
+          showToast('Участник сохранён локально (подключите Apps Script для записи в таблицу)');
+        }
+      } catch (err) {
+        showToast('Ошибка записи участника: ' + (err.message || 'проверьте Apps Script'));
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteTgUser(idx) {
+      const u = state.users[idx];
+      if (!u) return;
+      const ok = await openModal({
+        title: 'Удаление участника',
+        text: 'Удалить участника «' + (u.fio || u.tgId) + '» с вкладки «Участники»?',
+        okText: 'Удалить'
+      });
+      if (!ok) return;
+
+      state.users.splice(idx, 1);
+      saveLocal();
+      renderAll();
+
+      if (state.drive.scriptUrl) {
+        try {
+          const res = await postToScript({
+            action: 'deleteUser',
+            userTgId: u.tgId || '',
+            fio: u.fio || ''
+          });
+          if (res && Array.isArray(res.users)) {
+            state.users = res.users;
+            saveLocal();
+            renderAll();
+          }
+          showToast('Участник удалён из таблицы');
+        } catch (err) {
+          showToast('Ошибка удаления из таблицы: ' + (err.message || 'ошибка сети'));
+        }
+      }
     }
 
     async function removeItem(key, idx) {
@@ -1978,6 +2716,7 @@
       else if (action === 'add-room') addRoom(Number(btn.dataset.idx));
       else if (action === 'delete-room') deleteRoom(Number(btn.dataset.fidx), Number(btn.dataset.ridx));
       else if (action === 'remove-item') removeItem(btn.dataset.key, Number(btn.dataset.idx));
+      else if (action === 'delete-tg-user') deleteTgUser(Number(btn.dataset.idx));
     });
 
     document.getElementById('btnAddFloor').addEventListener('click', function() {
@@ -1991,6 +2730,8 @@
       saveLocal();
       renderAll();
     });
+
+    document.getElementById('btnSaveTgUser').addEventListener('click', saveTgUser);
 
     document.getElementById('btnAddContractor').addEventListener('click', function() {
       const v = document.getElementById('newContractorName').value.trim();
@@ -2104,7 +2845,7 @@
     document.getElementById('btnResetDemo').addEventListener('click', async function() {
       const ok = await openModal({
         title: 'Сброс данных',
-        text: 'Удалить все локальные замечания, фотографии и настройки',
+        text: 'Удалить все локальные замечания, фотографии и настройки и вернуть демо-данные?',
         okText: 'Сбросить'
       });
       if (!ok) return;
