@@ -574,7 +574,7 @@
         main: 'https://drive.google.com/drive/folders/1GrM-yihaDAujNkZrWln5e1D7YgbHc-q3',
         photos: 'https://drive.google.com/drive/folders/1I3IpNYQneqQuTlTVyrUYOKCDuKZhb0ub',
         defects: 'https://drive.google.com/drive/folders/1avSJxNmQ7Gsd2eV4PUQNntl8BdSLEjM3',
-        scriptUrl: ''
+        scriptUrl: 'https://script.google.com/macros/s/AKfycbwVnDasFGGsEftZlTzRyoCjl-vs9oZprlXFirorrKS8egeG2k-zwLK3MPhPG5NFSVsJ_Q/exec'
       },
       defects: [{
         id: 1,
@@ -2104,7 +2104,7 @@
     document.getElementById('btnResetDemo').addEventListener('click', async function() {
       const ok = await openModal({
         title: 'Сброс данных',
-        text: 'Удалить все локальные замечания, фотографии и настройки и вернуть демо-данные?',
+        text: 'Удалить все локальные замечания, фотографии и настройки',
         okText: 'Сбросить'
       });
       if (!ok) return;
