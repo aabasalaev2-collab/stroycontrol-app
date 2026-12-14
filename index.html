@@ -20,7 +20,7 @@
       --radius: 12px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 76px; font-size: 14px; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 78px; font-size: 14px; }
     header {
       background: var(--card);
       padding: 12px 14px;
@@ -44,7 +44,7 @@
       color: var(--text);
     }
     select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
-    button { cursor: pointer; font-weight: 600; border: none; }
+    button { cursor: pointer; font-weight: 600; border: none; -webkit-tap-highlight-color: transparent; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:active { background: var(--primary-hover); }
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
@@ -116,7 +116,7 @@
       <div class="brand">Стройконтроль</div>
       <div class="sub">Приёмка помещений и замечания</div>
     </div>
-    <select id="roleSelect" onchange="switchRole(this.value)">
+    <select id="roleSelect">
       <option value="sk">Инженер СК</option>
       <option value="contractor">Подрядчик</option>
       <option value="manager">Руководитель</option>
@@ -128,8 +128,8 @@
     <section id="tab-list">
       <div class="card col">
         <div class="grid-2">
-          <select id="filterFloor" onchange="renderList()"></select>
-          <select id="filterStatus" onchange="renderList()">
+          <select id="filterFloor"></select>
+          <select id="filterStatus">
             <option value="">Все статусы</option>
             <option value="Открыто">Открыто</option>
             <option value="В работе">В работе</option>
@@ -137,7 +137,7 @@
             <option value="Устранено">Устранено</option>
           </select>
         </div>
-        <select id="filterContractor" onchange="renderList()"></select>
+        <select id="filterContractor"></select>
       </div>
       <div id="defectsContainer"></div>
     </section>
@@ -149,7 +149,7 @@
         <div class="grid-2">
           <div class="col">
             <label>Этаж</label>
-            <select id="addFloor" onchange="populateAddRooms()"></select>
+            <select id="addFloor"></select>
           </div>
           <div class="col">
             <label>Помещение</label>
@@ -176,7 +176,7 @@
         <div class="grid-2">
           <div class="col">
             <label>Подрядчик</label>
-            <select id="addContractor" onchange="populateAddReps()"></select>
+            <select id="addContractor"></select>
           </div>
           <div class="col">
             <label>Ответственный от подрядчика</label>
@@ -189,7 +189,7 @@
         </div>
         <div class="col">
           <label>Типовое замечание</label>
-          <select id="addTemplate" onchange="applyTemplate(this.value)"></select>
+          <select id="addTemplate"></select>
         </div>
         <div class="col">
           <label>Описание замечания (можно ввести своё)</label>
@@ -200,10 +200,10 @@
         </label>
         <div class="col">
           <label>Фотофиксация «До»</label>
-          <input type="file" id="addPhoto" accept="image/*" capture="environment" onchange="previewPhoto(this)" />
+          <input type="file" id="addPhoto" accept="image/*" capture="environment" />
           <img id="addPhotoPreview" class="photo-preview hidden" />
         </div>
-        <button class="btn-primary" onclick="createDefect()">Сохранить замечание</button>
+        <button type="button" id="btnCreateDefect" class="btn-primary">Сохранить замечание</button>
       </div>
     </section>
 
@@ -225,10 +225,10 @@
 
     <!-- TAB 4: УПРАВЛЕНИЕ -->
     <section id="tab-admin" class="hidden">
-      <div class="subtabs">
-        <button class="active" onclick="switchAdminSub('floors', this)">Этажи и помещения</button>
-        <button onclick="switchAdminSub('people', this)">Участники</button>
-        <button onclick="switchAdminSub('drive', this)">Google Диск</button>
+      <div class="subtabs" id="adminSubtabs">
+        <button type="button" class="active" data-sub="floors">Этажи и помещения</button>
+        <button type="button" data-sub="people">Участники</button>
+        <button type="button" data-sub="drive">Google Диск</button>
       </div>
 
       <!-- Этажи -->
@@ -237,7 +237,7 @@
           <h4>Добавить этаж</h4>
           <div class="row">
             <input id="newFloorName" placeholder="Например: 3 этаж" style="flex:1" />
-            <button class="btn-primary" onclick="addFloor()">Добавить</button>
+            <button type="button" id="btnAddFloor" class="btn-primary">Добавить</button>
           </div>
         </div>
         <div id="floorsAdminList"></div>
@@ -249,7 +249,7 @@
           <h4>Подрядчики</h4>
           <div class="row">
             <input id="newContractorName" placeholder="Название организации" style="flex:1" />
-            <button class="btn-primary" onclick="addContractor()">+</button>
+            <button type="button" id="btnAddContractor" class="btn-primary">+</button>
           </div>
           <div id="contractorsList" class="col"></div>
         </div>
@@ -260,7 +260,7 @@
             <select id="repContractorSelect"></select>
             <input id="newRepName" placeholder="ФИО ответственного" />
           </div>
-          <button class="btn-primary" onclick="addRep()">Добавить ответственного</button>
+          <button type="button" id="btnAddRep" class="btn-primary">Добавить ответственного</button>
           <div id="repsList" class="col"></div>
         </div>
 
@@ -268,7 +268,7 @@
           <h4>Инженеры СК</h4>
           <div class="row">
             <input id="newEngineerName" placeholder="ФИО инженера СК" style="flex:1" />
-            <button class="btn-primary" onclick="addEngineer()">+</button>
+            <button type="button" id="btnAddEngineer" class="btn-primary">+</button>
           </div>
           <div id="engineersList" class="col"></div>
         </div>
@@ -277,7 +277,7 @@
           <h4>Руководители</h4>
           <div class="row">
             <input id="newManagerName" placeholder="ФИО руководителя" style="flex:1" />
-            <button class="btn-primary" onclick="addManager()">+</button>
+            <button type="button" id="btnAddManager" class="btn-primary">+</button>
           </div>
           <div id="managersList" class="col"></div>
         </div>
@@ -288,27 +288,27 @@
         <div class="card col">
           <h4>Папки Google Диска и Apps Script</h4>
           <label>Основная папка данных</label>
-          <input id="driveMain" onchange="saveDriveConfig()" />
+          <input id="driveMain" />
           <label>Папка хранения фото</label>
-          <input id="drivePhotos" onchange="saveDriveConfig()" />
+          <input id="drivePhotos" />
           <label>Папка хранения замечаний</label>
-          <input id="driveDefects" onchange="saveDriveConfig()" />
+          <input id="driveDefects" />
           <label>URL веб-приложения Apps Script (/exec)</label>
-          <input id="appsScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" onchange="saveDriveConfig()" />
+          <input id="appsScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" />
           <div class="row" style="margin-top:6px;">
-            <button class="btn-outline" onclick="exportCSV()">Экспорт CSV</button>
-            <button class="btn-danger" onclick="resetDemo()">Сбросить демо</button>
+            <button type="button" id="btnExportCSV" class="btn-outline">Экспорт CSV</button>
+            <button type="button" id="btnResetDemo" class="btn-danger">Сбросить демо</button>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <nav class="nav">
-    <button class="active" onclick="switchTab('list', this)">📋<span>Реестр</span></button>
-    <button onclick="switchTab('add', this)">➕<span>Фиксация</span></button>
-    <button onclick="switchTab('summary', this)">📊<span>Сводка</span></button>
-    <button onclick="switchTab('admin', this)">⚙️<span>Управление</span></button>
+  <nav class="nav" id="bottomNav">
+    <button type="button" class="active" data-tab="list">📋<span>Реестр</span></button>
+    <button type="button" data-tab="add">➕<span>Фиксация</span></button>
+    <button type="button" data-tab="summary">📊<span>Сводка</span></button>
+    <button type="button" data-tab="admin">⚙️<span>Управление</span></button>
   </nav>
 
   <script>
@@ -344,8 +344,8 @@
       defects: [
         {
           id: 1,
-          date: new Date().toISOString().slice(0,10),
-          dueDate: new Date(Date.now() + 86400000*3).toISOString().slice(0,10),
+          date: new Date().toISOString().slice(0, 10),
+          dueDate: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10),
           floor: '1 этаж',
           room: 'Пом. 101 (Холл)',
           system: 'АПС / СОУЭ',
@@ -359,32 +359,39 @@
       ]
     };
 
-    let state = JSON.parse(localStorage.getItem('stroycontrol_state_v1')) || DEFAULT_STATE;
+    let state;
+    try {
+      const saved = localStorage.getItem('stroycontrol_state_v2');
+      state = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(DEFAULT_STATE));
+    } catch (e) {
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
     let currentPhotoData = '';
 
     function save() {
-      localStorage.setItem('stroycontrol_state_v1', JSON.stringify(state));
+      try {
+        localStorage.setItem('stroycontrol_state_v2', JSON.stringify(state));
+      } catch (e) {}
     }
 
-    function switchRole(r) {
-      state.role = r;
-      save();
+    function switchTab(tab) {
+      ['list', 'add', 'summary', 'admin'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('#bottomNav button').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
       renderAll();
     }
 
-    function switchTab(tab, btn) {
-      ['list','add','summary','admin'].forEach(t => document.getElementById('tab-'+t).classList.add('hidden'));
-      document.getElementById('tab-'+tab).classList.remove('hidden');
-      document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      renderAll();
-    }
-
-    function switchAdminSub(sub, btn) {
-      ['floors','people','drive'].forEach(s => document.getElementById('admin-'+s).classList.add('hidden'));
-      document.getElementById('admin-'+sub).classList.remove('hidden');
-      document.querySelectorAll('.subtabs button').forEach(b => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
+    function switchAdminSub(sub) {
+      ['floors', 'people', 'drive'].forEach(s => {
+        document.getElementById('admin-' + s).classList.toggle('hidden', s !== sub);
+      });
+      document.querySelectorAll('#adminSubtabs button').forEach(b => {
+        b.classList.toggle('active', b.dataset.sub === sub);
+      });
     }
 
     function statusClass(st) {
@@ -405,58 +412,49 @@
     function populateSelects() {
       const fFloor = document.getElementById('filterFloor');
       const curF = fFloor.value;
-      fFloor.innerHTML = '<option value="">Все этажи</option>' + state.floors.map(f => `<option value="${f.name}">${f.name}</option>`).join('');
+      fFloor.innerHTML = '<option value="">Все этажи</option>' + state.floors.map(f => '<option value="' + f.name + '">' + f.name + '</option>').join('');
       fFloor.value = curF;
 
       const fCont = document.getElementById('filterContractor');
       const curC = fCont.value;
-      fCont.innerHTML = '<option value="">Все подрядчики</option>' + state.contractors.map(c => `<option value="${c}">${c}</option>`).join('');
+      fCont.innerHTML = '<option value="">Все подрядчики</option>' + state.contractors.map(c => '<option value="' + c + '">' + c + '</option>').join('');
       fCont.value = curC;
 
       const addF = document.getElementById('addFloor');
-      addF.innerHTML = state.floors.map(f => `<option value="${f.name}">${f.name}</option>`).join('');
+      const prevAddF = addF.value;
+      addF.innerHTML = state.floors.map(f => '<option value="' + f.name + '">' + f.name + '</option>').join('');
+      if (prevAddF && state.floors.some(f => f.name === prevAddF)) addF.value = prevAddF;
       populateAddRooms();
 
       const addC = document.getElementById('addContractor');
-      addC.innerHTML = state.contractors.map(c => `<option value="${c}">${c}</option>`).join('');
+      const prevAddC = addC.value;
+      addC.innerHTML = state.contractors.map(c => '<option value="' + c + '">' + c + '</option>').join('');
+      if (prevAddC && state.contractors.includes(prevAddC)) addC.value = prevAddC;
       populateAddReps();
 
-      document.getElementById('addEngineer').innerHTML = state.engineers.map(e => `<option value="${e}">${e}</option>`).join('');
-      document.getElementById('addTemplate').innerHTML = '<option value="">— Выбрать из типовых —</option>' + state.templates.map(t => `<option value="${t}">${t}</option>`).join('');
+      document.getElementById('addEngineer').innerHTML = state.engineers.map(e => '<option value="' + e + '">' + e + '</option>').join('');
+      document.getElementById('addTemplate').innerHTML = '<option value="">— Выбрать из типовых —</option>' + state.templates.map(t => '<option value="' + t + '">' + t + '</option>').join('');
 
       const repSel = document.getElementById('repContractorSelect');
-      repSel.innerHTML = state.contractors.map(c => `<option value="${c}">${c}</option>`).join('');
+      repSel.innerHTML = state.contractors.map(c => '<option value="' + c + '">' + c + '</option>').join('');
     }
 
     function populateAddRooms() {
       const fName = document.getElementById('addFloor').value;
       const floor = state.floors.find(f => f.name === fName);
       const sel = document.getElementById('addRoom');
-      sel.innerHTML = floor && floor.rooms.length ? floor.rooms.map(r => `<option value="${r}">${r}</option>`).join('') : '<option value="Без помещения">Без помещения</option>';
+      sel.innerHTML = floor && floor.rooms.length
+        ? floor.rooms.map(r => '<option value="' + r + '">' + r + '</option>').join('')
+        : '<option value="Без помещения">Без помещения</option>';
     }
 
     function populateAddReps() {
       const cName = document.getElementById('addContractor').value;
       const reps = state.reps.filter(r => r.contractor === cName);
       const sel = document.getElementById('addRep');
-      sel.innerHTML = reps.length ? reps.map(r => `<option value="${r.name}">${r.name}</option>`).join('') : '<option value="Не назначен">Не назначен</option>';
-    }
-
-    function applyTemplate(val) {
-      if (val) document.getElementById('addDesc').value = val;
-    }
-
-    function previewPhoto(input) {
-      const file = input.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        currentPhotoData = e.target.result;
-        const img = document.getElementById('addPhotoPreview');
-        img.src = currentPhotoData;
-        img.classList.remove('hidden');
-      };
-      reader.readAsDataURL(file);
+      sel.innerHTML = reps.length
+        ? reps.map(r => '<option value="' + r.name + '">' + r.name + '</option>').join('')
+        : '<option value="Не назначен">Не назначен</option>';
     }
 
     function createDefect() {
@@ -467,7 +465,7 @@
       }
       const defect = {
         id: Date.now(),
-        date: new Date().toISOString().slice(0,10),
+        date: new Date().toISOString().slice(0, 10),
         dueDate: document.getElementById('addDueDate').value || '',
         floor: document.getElementById('addFloor').value,
         room: document.getElementById('addRoom').value,
@@ -475,7 +473,7 @@
         contractor: document.getElementById('addContractor').value,
         rep: document.getElementById('addRep').value,
         engineer: document.getElementById('addEngineer').value,
-        desc,
+        desc: desc,
         status: 'Открыто',
         photo: currentPhotoData
       };
@@ -486,14 +484,18 @@
       document.getElementById('addPhotoPreview').classList.add('hidden');
       currentPhotoData = '';
       if (state.drive.scriptUrl) {
-        fetch(state.drive.scriptUrl, { method: 'POST', mode: 'no-cors', body: JSON.stringify(defect) }).catch(()=>{});
+        fetch(state.drive.scriptUrl, { method: 'POST', mode: 'no-cors', body: JSON.stringify(defect) }).catch(function() {});
       }
-      switchTab('list', document.querySelectorAll('.nav button')[0]);
+      switchTab('list');
     }
 
     function updateStatus(id, newStatus) {
       const d = state.defects.find(x => x.id === id);
-      if (d) { d.status = newStatus; save(); renderAll(); }
+      if (d) {
+        d.status = newStatus;
+        save();
+        renderAll();
+      }
     }
 
     function renderList() {
@@ -506,24 +508,30 @@
         (!fCont || d.contractor === fCont)
       );
       const box = document.getElementById('defectsContainer');
-      if (!items.length) { box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted)">Замечаний нет</div>'; return; }
-      box.innerHTML = items.map(d => `
-        <div class="card col">
-          <div class="row space-between">
-            <strong>${d.floor} • ${d.room}</strong>
-            <span class="badge ${statusClass(d.status)}">${d.status}</span>
-          </div>
-          <div>${d.desc}</div>
-          <div class="sub">${d.system} | ${d.contractor} (${d.rep}) | СК: ${d.engineer}</div>
-          <div class="sub">Создано: ${d.date} ${d.dueDate ? '• Срок: ' + d.dueDate : ''}</div>
-          ${d.photo ? `<img src="${d.photo}" class="photo-preview" />` : ''}
-          <div class="row" style="margin-top:4px;">
-            ${state.role === 'contractor' && d.status !== 'Устранено' ? `<button class="btn-primary btn-sm" onclick="updateStatus(${d.id}, 'На проверке')">Отправить на проверку</button>` : ''}
-            ${state.role === 'sk' && d.status !== 'Устранено' ? `<button class="btn-ok btn-sm" onclick="updateStatus(${d.id}, 'Устранено')">Принять (Устранено)</button>` : ''}
-            ${state.role === 'sk' && d.status === 'На проверке' ? `<button class="btn-danger btn-sm" onclick="updateStatus(${d.id}, 'В работе')">На доработку</button>` : ''}
-          </div>
-        </div>
-      `).join('');
+      if (!items.length) {
+        box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted)">Замечаний нет</div>';
+        return;
+      }
+      box.innerHTML = items.map(d => {
+        let actions = '';
+        if (state.role === 'contractor' && d.status !== 'Устранено') {
+          actions += '<button type="button" class="btn-primary btn-sm" onclick="updateStatus(' + d.id + ', \'На проверке\')">Отправить на проверку</button>';
+        }
+        if (state.role === 'sk' && d.status !== 'Устранено') {
+          actions += '<button type="button" class="btn-ok btn-sm" onclick="updateStatus(' + d.id + ', \'Устранено\')">Принять (Устранено)</button>';
+        }
+        if (state.role === 'sk' && d.status === 'На проверке') {
+          actions += '<button type="button" class="btn-danger btn-sm" onclick="updateStatus(' + d.id + ', \'В работе\')">На доработку</button>';
+        }
+        return '<div class="card col">' +
+          '<div class="row space-between"><strong>' + d.floor + ' • ' + d.room + '</strong><span class="badge ' + statusClass(d.status) + '">' + d.status + '</span></div>' +
+          '<div>' + d.desc + '</div>' +
+          '<div class="sub">' + d.system + ' | ' + d.contractor + ' (' + d.rep + ') | СК: ' + d.engineer + '</div>' +
+          '<div class="sub">Создано: ' + d.date + (d.dueDate ? ' • Срок: ' + d.dueDate : '') + '</div>' +
+          (d.photo ? '<img src="' + d.photo + '" class="photo-preview" />' : '') +
+          (actions ? '<div class="row" style="margin-top:4px;">' + actions + '</div>' : '') +
+        '</div>';
+      }).join('');
     }
 
     function renderSummary() {
@@ -538,34 +546,33 @@
         const openCnt = fDefs.filter(d => d.status !== 'Устранено').length;
         const roomsHtml = f.rooms.map(r => {
           const rOpen = fDefs.filter(d => d.room === r && d.status !== 'Устранено').length;
-          return `<span class="room-pill">${r}: <strong>${rOpen}</strong></span>`;
+          return '<span class="room-pill">' + r + ': <strong>' + rOpen + '</strong></span>';
         }).join('');
-        return `<div class="floor-item"><div class="row space-between"><strong>${f.name}</strong><span class="sub">Открыто: ${openCnt} / Всего: ${fDefs.length}</span></div><div>${roomsHtml}</div></div>`;
+        return '<div class="floor-item"><div class="row space-between"><strong>' + f.name + '</strong><span class="sub">Открыто: ' + openCnt + ' / Всего: ' + fDefs.length + '</span></div><div>' + roomsHtml + '</div></div>';
       }).join('');
     }
 
     function renderAdmin() {
-      document.getElementById('floorsAdminList').innerHTML = state.floors.map((f, idx) => `
-        <div class="floor-item col">
-          <div class="row space-between">
-            <strong>${f.name}</strong>
-            <div class="row">
-              <button class="btn-outline btn-sm" onclick="renameFloor(${idx})">Переименовать</button>
-              <button class="btn-danger btn-sm" onclick="deleteFloor(${idx})">Удалить</button>
-            </div>
-          </div>
-          <div>${f.rooms.map((r, rIdx) => `<span class="room-pill">${r} <a href="#" onclick="deleteRoom(${idx},${rIdx});return false;" style="color:var(--danger);text-decoration:none;">×</a></span>`).join('')}</div>
-          <div class="row">
-            <input id="newRoom_${idx}" placeholder="Новое помещение" style="flex:1" />
-            <button class="btn-primary btn-sm" onclick="addRoom(${idx})">+ Помещение</button>
-          </div>
-        </div>
-      `).join('');
+      document.getElementById('floorsAdminList').innerHTML = state.floors.map((f, idx) =>
+        '<div class="floor-item col">' +
+          '<div class="row space-between"><strong>' + f.name + '</strong>' +
+            '<div class="row">' +
+              '<button type="button" class="btn-outline btn-sm" onclick="renameFloor(' + idx + ')">Переименовать</button>' +
+              '<button type="button" class="btn-danger btn-sm" onclick="deleteFloor(' + idx + ')">Удалить</button>' +
+            '</div>' +
+          '</div>' +
+          '<div>' + f.rooms.map((r, rIdx) => '<span class="room-pill">' + r + ' <a href="#" onclick="deleteRoom(' + idx + ',' + rIdx + ');return false;" style="color:var(--danger);text-decoration:none;">×</a></span>').join('') + '</div>' +
+          '<div class="row">' +
+            '<input id="newRoom_' + idx + '" placeholder="Новое помещение" style="flex:1" />' +
+            '<button type="button" class="btn-primary btn-sm" onclick="addRoom(' + idx + ')">+ Помещение</button>' +
+          '</div>' +
+        '</div>'
+      ).join('');
 
-      document.getElementById('contractorsList').innerHTML = state.contractors.map((c, i) => `<div class="row space-between"><span>${c}</span><button class="btn-danger btn-sm" onclick="state.contractors.splice(${i},1);save();renderAll();">×</button></div>`).join('');
-      document.getElementById('repsList').innerHTML = state.reps.map((r, i) => `<div class="row space-between"><span>${r.name} (${r.contractor})</span><button class="btn-danger btn-sm" onclick="state.reps.splice(${i},1);save();renderAll();">×</button></div>`).join('');
-      document.getElementById('engineersList').innerHTML = state.engineers.map((e, i) => `<div class="row space-between"><span>${e}</span><button class="btn-danger btn-sm" onclick="state.engineers.splice(${i},1);save();renderAll();">×</button></div>`).join('');
-      document.getElementById('managersList').innerHTML = state.managers.map((m, i) => `<div class="row space-between"><span>${m}</span><button class="btn-danger btn-sm" onclick="state.managers.splice(${i},1);save();renderAll();">×</button></div>`).join('');
+      document.getElementById('contractorsList').innerHTML = state.contractors.map((c, i) => '<div class="row space-between"><span>' + c + '</span><button type="button" class="btn-danger btn-sm" onclick="removeItem(\'contractors\',' + i + ')">×</button></div>').join('');
+      document.getElementById('repsList').innerHTML = state.reps.map((r, i) => '<div class="row space-between"><span>' + r.name + ' (' + r.contractor + ')</span><button type="button" class="btn-danger btn-sm" onclick="removeItem(\'reps\',' + i + ')">×</button></div>').join('');
+      document.getElementById('engineersList').innerHTML = state.engineers.map((e, i) => '<div class="row space-between"><span>' + e + '</span><button type="button" class="btn-danger btn-sm" onclick="removeItem(\'engineers\',' + i + ')">×</button></div>').join('');
+      document.getElementById('managersList').innerHTML = state.managers.map((m, i) => '<div class="row space-between"><span>' + m + '</span><button type="button" class="btn-danger btn-sm" onclick="removeItem(\'managers\',' + i + ')">×</button></div>').join('');
 
       document.getElementById('driveMain').value = state.drive.main;
       document.getElementById('drivePhotos').value = state.drive.photos;
@@ -573,66 +580,159 @@
       document.getElementById('appsScriptUrl').value = state.drive.scriptUrl || '';
     }
 
-    function addFloor() {
-      const v = document.getElementById('newFloorName').value.trim();
-      if (!v) return;
-      state.floors.push({ id: 'f'+Date.now(), name: v, rooms: [] });
-      document.getElementById('newFloorName').value = '';
-      save(); renderAll();
+    function removeItem(key, idx) {
+      state[key].splice(idx, 1);
+      save();
+      renderAll();
     }
+
     function renameFloor(idx) {
       const n = prompt('Новое название этажа:', state.floors[idx].name);
-      if (n && n.trim()) { state.floors[idx].name = n.trim(); save(); renderAll(); }
+      if (n && n.trim()) {
+        state.floors[idx].name = n.trim();
+        save();
+        renderAll();
+      }
     }
-    function deleteFloor(idx) { state.floors.splice(idx, 1); save(); renderAll(); }
+
+    function deleteFloor(idx) {
+      state.floors.splice(idx, 1);
+      save();
+      renderAll();
+    }
+
     function addRoom(idx) {
-      const inp = document.getElementById('newRoom_'+idx);
+      const inp = document.getElementById('newRoom_' + idx);
       if (!inp.value.trim()) return;
       state.floors[idx].rooms.push(inp.value.trim());
-      save(); renderAll();
+      save();
+      renderAll();
     }
-    function deleteRoom(fIdx, rIdx) { state.floors[fIdx].rooms.splice(rIdx, 1); save(); renderAll(); }
-    function addContractor() {
+
+    function deleteRoom(fIdx, rIdx) {
+      state.floors[fIdx].rooms.splice(rIdx, 1);
+      save();
+      renderAll();
+    }
+
+    // Привязка обработчиков событий
+    document.getElementById('roleSelect').addEventListener('change', function() {
+      state.role = this.value;
+      save();
+      renderAll();
+    });
+
+    document.getElementById('filterFloor').addEventListener('change', renderList);
+    document.getElementById('filterStatus').addEventListener('change', renderList);
+    document.getElementById('filterContractor').addEventListener('change', renderList);
+
+    document.getElementById('addFloor').addEventListener('change', populateAddRooms);
+    document.getElementById('addContractor').addEventListener('change', populateAddReps);
+    document.getElementById('addTemplate').addEventListener('change', function() {
+      if (this.value) document.getElementById('addDesc').value = this.value;
+    });
+
+    document.getElementById('addPhoto').addEventListener('change', function() {
+      const file = this.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        currentPhotoData = e.target.result;
+        const img = document.getElementById('addPhotoPreview');
+        img.src = currentPhotoData;
+        img.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('btnCreateDefect').addEventListener('click', createDefect);
+
+    document.querySelectorAll('#bottomNav button').forEach(btn => {
+      btn.addEventListener('click', function() {
+        switchTab(this.dataset.tab);
+      });
+    });
+
+    document.querySelectorAll('#adminSubtabs button').forEach(btn => {
+      btn.addEventListener('click', function() {
+        switchAdminSub(this.dataset.sub);
+      });
+    });
+
+    document.getElementById('btnAddFloor').addEventListener('click', function() {
+      const v = document.getElementById('newFloorName').value.trim();
+      if (!v) return;
+      state.floors.push({ id: 'f' + Date.now(), name: v, rooms: [] });
+      document.getElementById('newFloorName').value = '';
+      save();
+      renderAll();
+    });
+
+    document.getElementById('btnAddContractor').addEventListener('click', function() {
       const v = document.getElementById('newContractorName').value.trim();
       if (!v) return;
-      state.contractors.push(v); document.getElementById('newContractorName').value = ''; save(); renderAll();
-    }
-    function addRep() {
+      state.contractors.push(v);
+      document.getElementById('newContractorName').value = '';
+      save();
+      renderAll();
+    });
+
+    document.getElementById('btnAddRep').addEventListener('click', function() {
       const name = document.getElementById('newRepName').value.trim();
       const contractor = document.getElementById('repContractorSelect').value;
       if (!name || !contractor) return;
-      state.reps.push({ contractor, name }); document.getElementById('newRepName').value = ''; save(); renderAll();
-    }
-    function addEngineer() {
+      state.reps.push({ contractor: contractor, name: name });
+      document.getElementById('newRepName').value = '';
+      save();
+      renderAll();
+    });
+
+    document.getElementById('btnAddEngineer').addEventListener('click', function() {
       const v = document.getElementById('newEngineerName').value.trim();
       if (!v) return;
-      state.engineers.push(v); document.getElementById('newEngineerName').value = ''; save(); renderAll();
-    }
-    function addManager() {
+      state.engineers.push(v);
+      document.getElementById('newEngineerName').value = '';
+      save();
+      renderAll();
+    });
+
+    document.getElementById('btnAddManager').addEventListener('click', function() {
       const v = document.getElementById('newManagerName').value.trim();
       if (!v) return;
-      state.managers.push(v); document.getElementById('newManagerName').value = ''; save(); renderAll();
-    }
-    function saveDriveConfig() {
-      state.drive.main = document.getElementById('driveMain').value.trim();
-      state.drive.photos = document.getElementById('drivePhotos').value.trim();
-      state.drive.defects = document.getElementById('driveDefects').value.trim();
-      state.drive.scriptUrl = document.getElementById('appsScriptUrl').value.trim();
+      state.managers.push(v);
+      document.getElementById('newManagerName').value = '';
       save();
-    }
-    function exportCSV() {
-      const rows = [['Дата','Этаж','Помещение','Система','Подрядчик','Ответственный','Инженер СК','Описание','Статус','Срок']];
-      state.defects.forEach(d => rows.push([d.date,d.floor,d.room,d.system,d.contractor,d.rep,d.engineer,d.desc.replace(/;/g,','),d.status,d.dueDate]));
-      const csv = '﻿' + rows.map(r => r.join(';')).join('
-');
+      renderAll();
+    });
+
+    ['driveMain', 'drivePhotos', 'driveDefects', 'appsScriptUrl'].forEach(id => {
+      document.getElementById(id).addEventListener('change', function() {
+        state.drive.main = document.getElementById('driveMain').value.trim();
+        state.drive.photos = document.getElementById('drivePhotos').value.trim();
+        state.drive.defects = document.getElementById('driveDefects').value.trim();
+        state.drive.scriptUrl = document.getElementById('appsScriptUrl').value.trim();
+        save();
+      });
+    });
+
+    document.getElementById('btnExportCSV').addEventListener('click', function() {
+      const rows = [['Дата', 'Этаж', 'Помещение', 'Система', 'Подрядчик', 'Ответственный', 'Инженер СК', 'Описание', 'Статус', 'Срок']];
+      state.defects.forEach(d => {
+        rows.push([d.date, d.floor, d.room, d.system, d.contractor, d.rep, d.engineer, String(d.desc).replace(/;/g, ','), d.status, d.dueDate]);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8;'}));
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
       a.download = 'reestr_zamechaniy.csv';
       a.click();
-    }
-    function resetDemo() {
-      if (confirm('Сбросить данные к исходным?')) { localStorage.removeItem('stroycontrol_state_v1'); location.reload(); }
-    }
+    });
+
+    document.getElementById('btnResetDemo').addEventListener('click', function() {
+      if (confirm('Сбросить данные к исходным?')) {
+        localStorage.removeItem('stroycontrol_state_v2');
+        location.reload();
+      }
+    });
 
     renderAll();
   </script>
