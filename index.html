@@ -46,6 +46,7 @@
     }
     select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
     button { cursor: pointer; font-weight: 600; border: none; -webkit-tap-highlight-color: transparent; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:active { background: var(--primary-hover); }
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
@@ -81,11 +82,11 @@
       right: 0;
       background: var(--card);
       border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      display: flex;
       z-index: 30;
     }
     .nav button {
+      flex: 1;
       background: transparent;
       color: var(--muted);
       padding: 10px 4px;
@@ -104,15 +105,58 @@
     .stat-lbl { font-size: 11px; color: var(--muted); }
     label { font-size: 12px; font-weight: 600; color: var(--muted); }
     .photo-preview { max-width: 100%; max-height: 180px; border-radius: 8px; margin-top: 6px; object-fit: cover; }
+    .photo-link { font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; display: inline-block; margin-top: 4px; }
     .subtabs { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; }
     .subtabs button { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; font-size: 12px; white-space: nowrap; }
     .subtabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .floor-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: var(--card); }
-    .room-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); padding: 5px 9px; border-radius: 8px; margin: 4px 4px 0 0; font-size: 12px; }
+    .room-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); padding: 5px 9px; border-radius: 8px; margin: 4px 4px 0 0; font-size: 12px; border: 1px solid transparent; }
+    .room-pill-btn { cursor: pointer; font-weight: 400; color: var(--text); }
+    .room-pill-btn:active { border-color: var(--primary); }
     .role-controls { display: flex; gap: 6px; align-items: center; }
     .sync-status { font-size: 12px; line-height: 1.45; color: var(--muted); }
     .sync-status.error { color: var(--danger); }
     .sync-status.ok { color: var(--ok); }
+    .unsynced-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-right: 4px; vertical-align: middle; }
+    .toast {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      z-index: 60;
+      max-width: 90%;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-box {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+    }
+    .modal-title { font-weight: 700; font-size: 15px; }
+    .modal-text { font-size: 13px; color: var(--muted); line-height: 1.4; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
     @media (max-width: 430px) { .role-controls { flex-direction: column; align-items: stretch; } header { align-items: flex-start; } }
   </style>
 </head>
@@ -137,8 +181,8 @@
     <section id="tab-list">
       <div class="card col">
         <div class="grid-2">
-          <select id="filterFloor"></select>
-          <select id="filterStatus">
+          <select id="filterFloor" aria-label="Фильтр по этажу"></select>
+          <select id="filterStatus" aria-label="Фильтр по статусу">
             <option value="">Все статусы</option>
             <option value="Открыто">Открыто</option>
             <option value="В работе">В работе</option>
@@ -146,7 +190,11 @@
             <option value="Устранено">Устранено</option>
           </select>
         </div>
-        <select id="filterContractor"></select>
+        <select id="filterContractor" aria-label="Фильтр по подрядчику"></select>
+        <div id="activeRoomFilterRow" class="row space-between hidden">
+          <span class="sub" id="activeRoomFilterLabel"></span>
+          <button type="button" id="btnClearRoomFilter" class="btn-outline btn-sm">Сбросить помещение</button>
+        </div>
       </div>
       <div id="defectsContainer"></div>
     </section>
@@ -157,17 +205,17 @@
         <h3>Новое замечание</h3>
         <div class="grid-2">
           <div class="col">
-            <label>Этаж</label>
+            <label for="addFloor">Этаж</label>
             <select id="addFloor"></select>
           </div>
           <div class="col">
-            <label>Помещение</label>
+            <label for="addRoom">Помещение</label>
             <select id="addRoom"></select>
           </div>
         </div>
         <div class="grid-2">
           <div class="col">
-            <label>Система / Раздел</label>
+            <label for="addSystem">Система / Раздел</label>
             <select id="addSystem">
               <option>АР (Отделка)</option>
               <option>ОВиК</option>
@@ -178,39 +226,39 @@
             </select>
           </div>
           <div class="col">
-            <label>Срок устранения</label>
+            <label for="addDueDate">Срок устранения</label>
             <input type="date" id="addDueDate" />
           </div>
         </div>
         <div class="grid-2">
           <div class="col">
-            <label>Подрядчик</label>
+            <label for="addContractor">Подрядчик</label>
             <select id="addContractor"></select>
           </div>
           <div class="col">
-            <label>Ответственный от подрядчика</label>
+            <label for="addRep">Ответственный от подрядчика</label>
             <select id="addRep"></select>
           </div>
         </div>
         <div class="col">
-          <label>Инженер СК (автор)</label>
+          <label for="addEngineer">Инженер СК (автор)</label>
           <select id="addEngineer"></select>
         </div>
         <div class="col">
-          <label>Типовое замечание</label>
+          <label for="addTemplate">Типовое замечание</label>
           <select id="addTemplate"></select>
         </div>
         <div class="col">
-          <label>Описание замечания (можно ввести своё)</label>
+          <label for="addDesc">Описание замечания (можно ввести своё)</label>
           <textarea id="addDesc" rows="3" placeholder="Опишите дефект..."></textarea>
         </div>
         <label class="row" style="font-weight:400; color:var(--text);">
           <input type="checkbox" id="saveAsTemplate" /> Сохранить текст в список типовых замечаний
         </label>
         <div class="col">
-          <label>Фотофиксация «До»</label>
+          <label for="addPhoto">Фотофиксация «До»</label>
           <input type="file" id="addPhoto" accept="image/*" capture="environment" />
-          <img id="addPhotoPreview" class="photo-preview hidden" />
+          <img id="addPhotoPreview" class="photo-preview hidden" alt="Предпросмотр фото" />
         </div>
         <button type="button" id="btnCreateDefect" class="btn-primary">Сохранить замечание</button>
       </div>
@@ -228,6 +276,7 @@
       </div>
       <div class="card col">
         <h3>Свод по этажам и помещениям</h3>
+        <div class="sub">Нажмите на помещение, чтобы открыть его замечания в реестре</div>
         <div id="floorSummaryContainer"></div>
       </div>
     </section>
@@ -296,16 +345,17 @@
       <div id="admin-drive" class="col hidden">
         <div class="card col">
           <h4>Папки Google Диска и Apps Script</h4>
-          <label>Основная папка данных</label>
+          <label for="driveMain">Основная папка данных</label>
           <input id="driveMain" />
-          <label>Папка хранения фото</label>
+          <label for="drivePhotos">Папка хранения фото</label>
           <input id="drivePhotos" />
-          <label>Папка хранения замечаний</label>
+          <label for="driveDefects">Папка хранения замечаний</label>
           <input id="driveDefects" />
-          <label>URL веб-приложения Apps Script (/exec)</label>
+          <label for="appsScriptUrl">URL веб-приложения Apps Script (/exec)</label>
           <input id="appsScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" />
           <div id="driveSyncStatus" class="sync-status" role="status">Google Диск не подключён</div>
           <div class="row" style="margin-top:6px;">
+            <button type="button" id="btnSaveDrive" class="btn-outline">Сохранить URL</button>
             <button type="button" id="btnSyncNow" class="btn-primary">Синхронизировать</button>
             <button type="button" id="btnExportCSV" class="btn-outline">Экспорт CSV</button>
             <button type="button" id="btnResetDemo" class="btn-danger">Сбросить демо</button>
@@ -322,22 +372,45 @@
     <button type="button" data-tab="admin">⚙️<span>Управление</span></button>
   </nav>
 
+  <!-- Модальное окно (замена нативных prompt/confirm для Telegram Mobile WebView) -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div id="modalTitle" class="modal-title"></div>
+      <div id="modalText" class="modal-text hidden"></div>
+      <input id="modalInput" class="hidden" />
+      <textarea id="modalTextarea" rows="6" class="hidden" readonly></textarea>
+      <div class="modal-actions">
+        <button type="button" id="modalCancel" class="btn-outline btn-sm">Отмена</button>
+        <button type="button" id="modalOk" class="btn-primary btn-sm">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
   <script>
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
     }
 
-    const STORAGE_KEY = 'stroycontrol_state_v3';
-    const LEGACY_STORAGE_KEY = 'stroycontrol_state_v2';
-    const PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
+    const STORAGE_KEY = 'stroycontrol_state_v4';
+    const LEGACY_KEYS = ['stroycontrol_state_v3', 'stroycontrol_state_v2'];
+    const PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
+    const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
+    const SYNC_PENDING_KEY = 'stroycontrol_sync_pending';
     const DB_NAME = 'stroycontrol_photos';
     const DB_STORE = 'photos';
+    const SCRIPT_URL_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[a-zA-Z0-9_-]+\/exec$/;
+
     let currentTab = 'list';
+    let filterRoomName = '';
     let currentPhotoData = '';
     let syncTimer = null;
     let syncInProgress = false;
     let syncAgain = false;
+    let toastTimer = null;
+    let serverSupportsStateSync = false;
 
     function localISO(date = new Date()) {
       const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -381,7 +454,8 @@
         engineer: 'Басалаев А.А.',
         desc: 'Не закреплён датчик АПС на потолке',
         status: 'Открыто',
-        photo: false
+        photo: false,
+        photoUrl: ''
       }]
     };
 
@@ -396,10 +470,83 @@
     }
     function validArray(value) { return Array.isArray(value) ? value : []; }
 
+    function safeStorageGet(key, fallback = null) {
+      try { return localStorage.getItem(key); } catch { return fallback; }
+    }
+    function safeStorageSet(key, value) {
+      try { localStorage.setItem(key, value); return true; } catch { return false; }
+    }
+    function safeStorageRemove(key) {
+      try { localStorage.removeItem(key); } catch {}
+    }
+
+    function showToast(message) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function openModal({ title, text = '', inputValue = null, textareaValue = null, okText = 'OK', cancelText = 'Отмена', hideCancel = false }) {
+      return new Promise(resolve => {
+        const backdrop = document.getElementById('modalBackdrop');
+        const titleEl = document.getElementById('modalTitle');
+        const textEl = document.getElementById('modalText');
+        const inputEl = document.getElementById('modalInput');
+        const textareaEl = document.getElementById('modalTextarea');
+        const okBtn = document.getElementById('modalOk');
+        const cancelBtn = document.getElementById('modalCancel');
+
+        titleEl.textContent = title;
+        textEl.textContent = text;
+        textEl.classList.toggle('hidden', !text);
+
+        inputEl.classList.toggle('hidden', inputValue === null);
+        if (inputValue !== null) inputEl.value = inputValue;
+
+        textareaEl.classList.toggle('hidden', textareaValue === null);
+        if (textareaValue !== null) textareaEl.value = textareaValue;
+
+        okBtn.textContent = okText;
+        cancelBtn.textContent = cancelText;
+        cancelBtn.classList.toggle('hidden', hideCancel);
+        backdrop.classList.remove('hidden');
+
+        if (inputValue !== null) setTimeout(() => inputEl.focus(), 30);
+
+        function cleanup(result) {
+          backdrop.classList.add('hidden');
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          backdrop.removeEventListener('click', onBackdrop);
+          resolve(result);
+        }
+        function onOk() {
+          if (inputValue !== null) cleanup(inputEl.value);
+          else cleanup(true);
+        }
+        function onCancel() {
+          cleanup(inputValue !== null ? null : false);
+        }
+        function onBackdrop(e) {
+          if (e.target === backdrop) onCancel();
+        }
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+        backdrop.addEventListener('click', onBackdrop);
+      });
+    }
+
     function loadState() {
-      let saved = null;
       try {
-        saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+        let saved = safeStorageGet(STORAGE_KEY);
+        if (!saved) {
+          for (const key of LEGACY_KEYS) {
+            saved = safeStorageGet(key);
+            if (saved) break;
+          }
+        }
         if (!saved) return clone(DEFAULT_STATE);
         const parsed = JSON.parse(saved);
         if (!parsed || typeof parsed !== 'object') return clone(DEFAULT_STATE);
@@ -412,7 +559,10 @@
           engineers: validArray(parsed.engineers),
           managers: validArray(parsed.managers),
           templates: validArray(parsed.templates),
-          defects: validArray(parsed.defects),
+          defects: validArray(parsed.defects).map(d => ({
+            photoUrl: '',
+            ...d
+          })),
           drive: { ...DEFAULT_STATE.drive, ...(parsed.drive || {}) }
         };
       } catch (error) {
@@ -422,12 +572,19 @@
     }
 
     let state = loadState();
-    if (!state.contractors.includes(state.activeContractor)) state.activeContractor = state.contractors[0] || '';
+    if (!state.contractors.includes(state.activeContractor)) {
+      state.activeContractor = state.contractors[0] || '';
+    }
 
     function openPhotoDB() {
       return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB недоступна'));
         const request = indexedDB.open(DB_NAME, 1);
-        request.onupgradeneeded = () => request.result.createObjectStore(DB_STORE);
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains(DB_STORE)) {
+            request.result.createObjectStore(DB_STORE);
+          }
+        };
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
@@ -450,6 +607,15 @@
         request.onerror = () => { db.close(); reject(request.error); };
       });
     }
+    function deletePhotoDB() {
+      return new Promise(resolve => {
+        if (!window.indexedDB) return resolve();
+        const req = indexedDB.deleteDatabase(DB_NAME);
+        req.onsuccess = () => resolve();
+        req.onerror = () => resolve();
+        req.onblocked = () => resolve();
+      });
+    }
     async function migrateLegacyPhotos() {
       let changed = false;
       for (const defect of state.defects) {
@@ -469,19 +635,38 @@
     }
 
     function saveLocal() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        return true;
-      } catch (error) {
-        console.error('Ошибка локального сохранения', error);
-        alert('Не удалось сохранить данные. Освободите место в хранилище браузера.');
-        return false;
+      const ok = safeStorageSet(STORAGE_KEY, JSON.stringify(state));
+      if (!ok) {
+        showToast('Не удалось сохранить локально: освободите память браузера');
       }
+      return ok;
     }
-    function save() {
-      const saved = saveLocal();
-      if (saved) queueDriveSync();
-      return saved;
+
+    function getPendingDefectIds() {
+      try { return JSON.parse(safeStorageGet(PENDING_DEFECTS_KEY, '[]') || '[]').map(String); }
+      catch { return []; }
+    }
+    function setPendingDefectIds(ids) {
+      safeStorageSet(PENDING_DEFECTS_KEY, JSON.stringify([...new Set(ids.map(String))]));
+    }
+    function addPendingDefectId(id) {
+      const ids = getPendingDefectIds();
+      ids.push(String(id));
+      setPendingDefectIds(ids);
+      safeStorageSet(SYNC_PENDING_KEY, 'true');
+    }
+    function removePendingDefectId(id) {
+      const next = getPendingDefectIds().filter(x => x !== String(id));
+      setPendingDefectIds(next);
+      if (!next.length) safeStorageSet(SYNC_PENDING_KEY, 'false');
+    }
+
+    function saveData({ sync = true } = {}) {
+      const ok = saveLocal();
+      if (ok && sync && state.drive.scriptUrl && (getPendingDefectIds().length > 0 || serverSupportsStateSync)) {
+        queueDriveSync();
+      }
+      return ok;
     }
 
     function setSyncStatus(text, tone = '') {
@@ -489,17 +674,7 @@
       el.textContent = text;
       el.className = 'sync-status' + (tone ? ' ' + tone : '');
     }
-    function pendingPhotoIds() {
-      try { return JSON.parse(localStorage.getItem(PENDING_PHOTOS_KEY) || '[]'); }
-      catch { return []; }
-    }
-    function setPendingPhotoIds(ids) {
-      localStorage.setItem(PENDING_PHOTOS_KEY, JSON.stringify([...new Set(ids.map(String))]));
-    }
-    function queuePhotoSync(id) {
-      setPendingPhotoIds([...pendingPhotoIds(), String(id)]);
-      queueDriveSync();
-    }
+
     function queueDriveSync() {
       clearTimeout(syncTimer);
       if (!state.drive.scriptUrl) {
@@ -507,8 +682,9 @@
         return;
       }
       setSyncStatus('Ожидает синхронизации…');
-      syncTimer = setTimeout(syncWithDrive, 500);
+      syncTimer = setTimeout(() => syncWithDrive({ pull: false }), 500);
     }
+
     async function postToScript(payload) {
       const response = await fetch(state.drive.scriptUrl, {
         method: 'POST',
@@ -519,50 +695,174 @@
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const text = await response.text();
-      if (!text) return;
+      if (!text) return {};
       try {
         const result = JSON.parse(text);
-        if (result.success === false || result.ok === false) throw new Error(result.error || 'Apps Script отклонил данные');
+        if (result.success === false || result.ok === false) {
+          throw new Error(result.error || 'Apps Script отклонил данные');
+        }
+        return result;
       } catch (error) {
-        if (error instanceof SyntaxError) return;
+        if (error instanceof SyntaxError) return {};
         throw error;
       }
     }
-    async function syncWithDrive() {
-      if (!state.drive.scriptUrl) return setSyncStatus('Укажите URL Apps Script', 'error');
-      if (syncInProgress) { syncAgain = true; return; }
+
+    function mergeRemoteDefects(remoteDefects) {
+      if (!Array.isArray(remoteDefects) || !remoteDefects.length) return false;
+      const pendingSet = new Set(getPendingDefectIds());
+      const localMap = new Map(state.defects.map(d => [String(d.id), d]));
+      let changed = false;
+
+      for (const r of remoteDefects) {
+        if (!r || (!r.desc && !r.floor && !r.room)) continue;
+        const key = String(r.id || '');
+        if (!key) continue;
+
+        if (r.floor && !state.floors.some(f => f.name === r.floor)) {
+          state.floors.push({ id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name: String(r.floor), rooms: [] });
+          changed = true;
+        }
+        const fl = state.floors.find(f => f.name === r.floor);
+        if (fl && r.room && !fl.rooms.includes(String(r.room))) {
+          fl.rooms.push(String(r.room));
+          changed = true;
+        }
+        if (r.contractor && !state.contractors.includes(String(r.contractor))) {
+          state.contractors.push(String(r.contractor));
+          changed = true;
+        }
+        if (r.engineer && !state.engineers.includes(String(r.engineer))) {
+          state.engineers.push(String(r.engineer));
+          changed = true;
+        }
+
+        const existing = localMap.get(key);
+        if (!existing) {
+          state.defects.unshift({
+            id: Number(r.id) || r.id,
+            date: String(r.date || '').slice(0, 10) || localISO(),
+            dueDate: String(r.dueDate || '').slice(0, 10),
+            floor: String(r.floor || ''),
+            room: String(r.room || ''),
+            system: String(r.system || ''),
+            contractor: String(r.contractor || ''),
+            rep: String(r.rep || 'Не назначен'),
+            engineer: String(r.engineer || ''),
+            desc: String(r.desc || ''),
+            status: String(r.status || 'Открыто'),
+            photo: false,
+            photoUrl: String(r.photoUrl || '')
+          });
+          changed = true;
+        } else if (!pendingSet.has(key)) {
+          if (r.photoUrl && existing.photoUrl !== r.photoUrl) {
+            existing.photoUrl = String(r.photoUrl);
+            changed = true;
+          }
+          if (r.status && existing.status !== r.status) {
+            existing.status = String(r.status);
+            changed = true;
+          }
+        }
+      }
+
+      if (changed) {
+        state.defects.sort((a, b) => Number(b.id) - Number(a.id));
+        saveLocal();
+      }
+      return changed;
+    }
+
+    async function pullFromDrive() {
+      const response = await fetch(state.drive.scriptUrl, {
+        method: 'GET',
+        mode: 'cors',
+        redirect: 'follow'
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const result = await response.json();
+      if (result.ok === false) throw new Error(result.error || 'Ошибка чтения таблицы');
+      if (result.supportsStateSync) serverSupportsStateSync = true;
+      const updated = mergeRemoteDefects(result.defects);
+      if (updated) renderAll();
+      return Array.isArray(result.defects) ? result.defects.length : 0;
+    }
+
+    async function syncWithDrive({ pull = true } = {}) {
+      clearTimeout(syncTimer);
+      syncTimer = null;
+      if (!state.drive.scriptUrl) {
+        setSyncStatus('Укажите URL Apps Script', 'error');
+        return;
+      }
+      if (syncInProgress) {
+        syncAgain = true;
+        return;
+      }
       syncInProgress = true;
       setSyncStatus('Синхронизация…');
       try {
-        const remaining = [];
-        for (const id of pendingPhotoIds()) {
-          try {
-            const dataUrl = await getPhoto(id);
-            if (!dataUrl) continue;
-            await postToScript({
-              action: 'uploadPhoto',
-              defectId: id,
-              fileName: 'defect_' + id + '.jpg',
-              folderUrl: state.drive.photos,
-              dataUrl: dataUrl,
-              sentAt: new Date().toISOString()
-            });
-          } catch (error) {
-            remaining.push(id);
-            throw error;
+        // 1. Сначала отправляем каждое несинхронизированное замечание (совместимо с базовым Code.gs)
+        const pendingIds = getPendingDefectIds();
+        for (const id of pendingIds) {
+          const defect = state.defects.find(d => String(d.id) === String(id));
+          if (!defect) {
+            removePendingDefectId(id);
+            continue;
           }
+          let photoData = '';
+          if (defect.photo) {
+            try { photoData = await getPhoto(defect.id); } catch {}
+          }
+          const res = await postToScript({
+            action: 'createDefect',
+            id: defect.id,
+            date: defect.date,
+            dueDate: defect.dueDate,
+            floor: defect.floor,
+            room: defect.room,
+            system: defect.system,
+            contractor: defect.contractor,
+            rep: defect.rep,
+            engineer: defect.engineer,
+            desc: defect.desc,
+            status: defect.status,
+            photo: photoData
+          });
+          if (res && res.photoUrl) {
+            defect.photoUrl = String(res.photoUrl);
+            saveLocal();
+          }
+          // Сразу удаляем из очереди после успешной отправки — дубликаты исключены
+          removePendingDefectId(id);
         }
-        setPendingPhotoIds(remaining);
-        await postToScript({ action: 'saveState', state: state, sentAt: new Date().toISOString() });
-        localStorage.setItem('stroycontrol_sync_pending', 'false');
-        setSyncStatus('Синхронизировано: ' + new Date().toLocaleTimeString('ru-RU'), 'ok');
+
+        // 2. Если сервер поддерживает расширенную синхронизацию состояния, отправляем справочники и статусы
+        if (serverSupportsStateSync) {
+          await postToScript({ action: 'saveState', state: state, sentAt: new Date().toISOString() });
+        }
+
+        // 3. Подтягиваем актуальные замечания из Google Таблицы (двусторонняя синхронизация)
+        let remoteCount = null;
+        if (pull) {
+          remoteCount = await pullFromDrive();
+        }
+
+        safeStorageSet(SYNC_PENDING_KEY, 'false');
+        const suffix = remoteCount !== null ? ' (в таблице: ' + remoteCount + ')' : '';
+        setSyncStatus('Синхронизировано: ' + new Date().toLocaleTimeString('ru-RU') + suffix, 'ok');
+        renderList();
       } catch (error) {
         console.error('Ошибка синхронизации', error);
-        localStorage.setItem('stroycontrol_sync_pending', 'true');
-        setSyncStatus('Не синхронизировано. Данные сохранены локально; повторите отправку.', 'error');
+        safeStorageSet(SYNC_PENDING_KEY, 'true');
+        setSyncStatus('Не синхронизировано: ' + (error.message || 'ошибка сети') + '. Данные сохранены локально.', 'error');
       } finally {
         syncInProgress = false;
-        if (syncAgain) { syncAgain = false; queueDriveSync(); }
+        if (syncAgain) {
+          syncAgain = false;
+          queueDriveSync();
+        }
       }
     }
 
@@ -571,26 +871,38 @@
         ? state.defects.filter(d => d.contractor === state.activeContractor)
         : state.defects;
     }
+
+    function syncTabDOM() {
+      if (state.role !== 'sk' && (currentTab === 'add' || currentTab === 'admin')) {
+        currentTab = 'list';
+      }
+      ['list', 'add', 'summary', 'admin'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== currentTab);
+      });
+      document.querySelectorAll('#bottomNav button').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === currentTab);
+      });
+    }
+
     function applyRoleUI() {
       const isSK = state.role === 'sk';
       const isContractor = state.role === 'contractor';
       document.getElementById('contractorSelect').classList.toggle('hidden', !isContractor);
       document.getElementById('filterContractor').classList.toggle('hidden', isContractor);
+      if (isContractor) {
+        document.getElementById('filterContractor').value = '';
+      }
       document.querySelector('[data-tab="add"]').classList.toggle('hidden', !isSK);
       document.querySelector('[data-tab="admin"]').classList.toggle('hidden', !isSK);
-      if (!isSK && (currentTab === 'add' || currentTab === 'admin')) switchTab('list');
+      syncTabDOM();
     }
+
     function switchTab(tab) {
-      if (state.role !== 'sk' && (tab === 'add' || tab === 'admin')) tab = 'list';
-      currentTab = tab;
-      ['list', 'add', 'summary', 'admin'].forEach(t => {
-        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
-      });
-      document.querySelectorAll('#bottomNav button').forEach(b => {
-        b.classList.toggle('active', b.dataset.tab === tab);
-      });
+      currentTab = (state.role !== 'sk' && (tab === 'add' || tab === 'admin')) ? 'list' : tab;
+      syncTabDOM();
       renderAll();
     }
+
     function switchAdminSub(sub) {
       ['floors', 'people', 'drive'].forEach(s => {
         document.getElementById('admin-' + s).classList.toggle('hidden', s !== sub);
@@ -599,12 +911,14 @@
         b.classList.toggle('active', b.dataset.sub === sub);
       });
     }
+
     function statusClass(st) {
       if (st === 'Открыто') return 'st-open';
       if (st === 'В работе') return 'st-work';
       if (st === 'На проверке') return 'st-check';
       return 'st-done';
     }
+
     function renderAll() {
       document.getElementById('roleSelect').value = state.role;
       populateSelects();
@@ -613,17 +927,21 @@
       renderSummary();
       renderAdmin();
     }
+
     function populateSelects() {
       const fFloor = document.getElementById('filterFloor');
       const curF = fFloor.value;
       fFloor.innerHTML = optionHTML('', 'Все этажи') + state.floors.map(f => optionHTML(f.name)).join('');
-      fFloor.value = curF;
+      if (curF && state.floors.some(f => f.name === curF)) fFloor.value = curF;
 
       const fCont = document.getElementById('filterContractor');
       const curC = fCont.value;
       fCont.innerHTML = optionHTML('', 'Все подрядчики') + state.contractors.map(c => optionHTML(c)).join('');
-      fCont.value = curC;
+      if (curC && state.contractors.includes(curC)) fCont.value = curC;
 
+      if (!state.contractors.includes(state.activeContractor)) {
+        state.activeContractor = state.contractors[0] || '';
+      }
       const contractorSelect = document.getElementById('contractorSelect');
       contractorSelect.innerHTML = state.contractors.map(c => optionHTML(c)).join('');
       contractorSelect.value = state.activeContractor;
@@ -640,10 +958,19 @@
       if (prevAddC && state.contractors.includes(prevAddC)) addC.value = prevAddC;
       populateAddReps();
 
-      document.getElementById('addEngineer').innerHTML = state.engineers.map(e => optionHTML(e)).join('');
+      const addEng = document.getElementById('addEngineer');
+      const prevEng = addEng.value;
+      addEng.innerHTML = state.engineers.map(e => optionHTML(e)).join('');
+      if (prevEng && state.engineers.includes(prevEng)) addEng.value = prevEng;
+
       document.getElementById('addTemplate').innerHTML = optionHTML('', '— Выбрать из типовых —') + state.templates.map(t => optionHTML(t)).join('');
-      document.getElementById('repContractorSelect').innerHTML = state.contractors.map(c => optionHTML(c)).join('');
+
+      const repSel = document.getElementById('repContractorSelect');
+      const prevRepSel = repSel.value;
+      repSel.innerHTML = state.contractors.map(c => optionHTML(c)).join('');
+      if (prevRepSel && state.contractors.includes(prevRepSel)) repSel.value = prevRepSel;
     }
+
     function populateAddRooms() {
       const floor = state.floors.find(f => f.name === document.getElementById('addFloor').value);
       const sel = document.getElementById('addRoom');
@@ -651,6 +978,7 @@
         ? floor.rooms.map(r => optionHTML(r)).join('')
         : optionHTML('Без помещения');
     }
+
     function populateAddReps() {
       const cName = document.getElementById('addContractor').value;
       const reps = state.reps.filter(r => r.contractor === cName);
@@ -661,16 +989,18 @@
 
     async function createDefect() {
       const desc = document.getElementById('addDesc').value.trim();
-      if (!desc) return alert('Введите описание замечания');
+      if (!desc) return showToast('Введите описание замечания');
       if (!state.floors.length || !state.contractors.length || !state.engineers.length) {
-        return alert('Сначала заполните этажи, подрядчиков и инженеров');
+        return showToast('Сначала заполните этажи, подрядчиков и инженеров');
       }
       const button = document.getElementById('btnCreateDefect');
       button.disabled = true;
       const id = Date.now();
       try {
         if (currentPhotoData) await putPhoto(id, currentPhotoData);
-        if (document.getElementById('saveAsTemplate').checked && !state.templates.includes(desc)) state.templates.push(desc);
+        if (document.getElementById('saveAsTemplate').checked && !state.templates.includes(desc)) {
+          state.templates.push(desc);
+        }
         state.defects.unshift({
           id,
           date: localISO(),
@@ -683,39 +1013,54 @@
           engineer: document.getElementById('addEngineer').value,
           desc,
           status: 'Открыто',
-          photo: Boolean(currentPhotoData)
+          photo: Boolean(currentPhotoData),
+          photoUrl: ''
         });
-        if (!save()) return;
-        if (currentPhotoData) queuePhotoSync(id);
+        if (!saveLocal()) return;
+        addPendingDefectId(id);
+        if (state.drive.scriptUrl) queueDriveSync();
+
         document.getElementById('addDesc').value = '';
         document.getElementById('addPhoto').value = '';
         document.getElementById('addPhotoPreview').classList.add('hidden');
         document.getElementById('saveAsTemplate').checked = false;
         currentPhotoData = '';
+        showToast('Замечание сохранено');
         switchTab('list');
       } catch (error) {
         console.error('Не удалось создать замечание', error);
-        alert('Не удалось сохранить замечание или фотографию: ' + error.message);
+        showToast('Ошибка сохранения: ' + error.message);
       } finally {
         button.disabled = false;
       }
     }
+
     function updateStatus(id, newStatus) {
-      const d = state.defects.find(x => x.id === id);
+      const d = state.defects.find(x => String(x.id) === String(id));
       if (!d) return;
       if (state.role === 'contractor' && (d.contractor !== state.activeContractor || newStatus !== 'На проверке')) return;
       if (!['sk', 'contractor'].includes(state.role)) return;
       d.status = newStatus;
-      save();
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
+      showToast('Статус обновлён: ' + newStatus);
     }
 
     function renderList() {
       const fFloor = document.getElementById('filterFloor').value;
       const fStatus = document.getElementById('filterStatus').value;
-      const fCont = document.getElementById('filterContractor').value;
+      const fCont = state.role === 'contractor' ? '' : document.getElementById('filterContractor').value;
+
+      const roomFilterRow = document.getElementById('activeRoomFilterRow');
+      roomFilterRow.classList.toggle('hidden', !filterRoomName);
+      if (filterRoomName) {
+        document.getElementById('activeRoomFilterLabel').textContent = 'Фильтр по помещению: ' + filterRoomName;
+      }
+
+      const pendingSet = new Set(getPendingDefectIds());
       const items = visibleDefects().filter(d =>
         (!fFloor || d.floor === fFloor) &&
+        (!filterRoomName || d.room === filterRoomName) &&
         (!fStatus || d.status === fStatus) &&
         (!fCont || d.contractor === fCont)
       );
@@ -725,26 +1070,33 @@
         return;
       }
       box.innerHTML = items.map(d => {
+        const idStr = escapeHTML(d.id);
         let actions = '';
-        const numericId = Number(d.id);
         if (state.role === 'contractor' && d.contractor === state.activeContractor && d.status !== 'Устранено') {
-          actions += '<button type="button" class="btn-primary btn-sm" onclick="updateStatus(' + numericId + ', \'На проверке\')">Отправить на проверку</button>';
+          actions += '<button type="button" class="btn-primary btn-sm" data-action="status" data-id="' + idStr + '" data-status="На проверке">Отправить на проверку</button>';
         }
         if (state.role === 'sk' && d.status !== 'Устранено') {
-          actions += '<button type="button" class="btn-ok btn-sm" onclick="updateStatus(' + numericId + ', \'Устранено\')">Принять (Устранено)</button>';
+          actions += '<button type="button" class="btn-ok btn-sm" data-action="status" data-id="' + idStr + '" data-status="Устранено">Принять (Устранено)</button>';
         }
         if (state.role === 'sk' && d.status === 'На проверке') {
-          actions += '<button type="button" class="btn-danger btn-sm" onclick="updateStatus(' + numericId + ', \'В работе\')">На доработку</button>';
+          actions += '<button type="button" class="btn-danger btn-sm" data-action="status" data-id="' + idStr + '" data-status="В работе">На доработку</button>';
         }
+        const isPending = state.drive.scriptUrl && pendingSet.has(String(d.id));
+        const syncBadge = isPending ? '<span class="unsynced-dot" title="Ожидает отправки на Диск"></span>' : '';
+        const photoLink = d.photoUrl && /^https:\/\//.test(d.photoUrl)
+          ? '<a class="photo-link" href="' + escapeHTML(d.photoUrl) + '" target="_blank" rel="noopener noreferrer">🖼 Открыть фото на Google Диске</a>'
+          : '';
         return '<div class="card col">' +
-          '<div class="row space-between"><strong>' + escapeHTML(d.floor) + ' • ' + escapeHTML(d.room) + '</strong><span class="badge ' + statusClass(d.status) + '">' + escapeHTML(d.status) + '</span></div>' +
+          '<div class="row space-between"><strong>' + syncBadge + escapeHTML(d.floor) + ' • ' + escapeHTML(d.room) + '</strong><span class="badge ' + statusClass(d.status) + '">' + escapeHTML(d.status) + '</span></div>' +
           '<div>' + escapeHTML(d.desc) + '</div>' +
           '<div class="sub">' + escapeHTML(d.system) + ' | ' + escapeHTML(d.contractor) + ' (' + escapeHTML(d.rep) + ') | СК: ' + escapeHTML(d.engineer) + '</div>' +
           '<div class="sub">Создано: ' + escapeHTML(d.date) + (d.dueDate ? ' • Срок: ' + escapeHTML(d.dueDate) : '') + '</div>' +
-          (d.photo ? '<img data-photo-id="' + numericId + '" class="photo-preview hidden" alt="Фотофиксация" />' : '') +
+          (d.photo ? '<img data-photo-id="' + idStr + '" class="photo-preview hidden" alt="Фотофиксация" />' : '') +
+          photoLink +
           (actions ? '<div class="row" style="margin-top:4px;">' + actions + '</div>' : '') +
         '</div>';
       }).join('');
+
       box.querySelectorAll('img[data-photo-id]').forEach(async img => {
         try {
           const data = await getPhoto(img.dataset.photoId);
@@ -752,90 +1104,137 @@
             img.src = data;
             img.classList.remove('hidden');
           }
-        } catch (error) { console.error('Не удалось показать фотографию', error); }
+        } catch (error) {
+          console.error('Не удалось показать фотографию', error);
+        }
       });
     }
+
     function renderSummary() {
       const items = visibleDefects();
       document.getElementById('stTotal').textContent = items.length;
       document.getElementById('stOpen').textContent = items.filter(d => d.status === 'Открыто' || d.status === 'В работе').length;
       document.getElementById('stCheck').textContent = items.filter(d => d.status === 'На проверке').length;
       document.getElementById('stDone').textContent = items.filter(d => d.status === 'Устранено').length;
+
       document.getElementById('floorSummaryContainer').innerHTML = state.floors.map(f => {
         const fDefs = items.filter(d => d.floor === f.name);
-        const openCnt = fDefs.filter(d => d.status !== 'Устранено').length;
-        const roomsHtml = f.rooms.map(r => {
-          const rOpen = fDefs.filter(d => d.room === r && d.status !== 'Устранено').length;
-          return '<span class="room-pill">' + escapeHTML(r) + ': <strong>' + rOpen + '</strong></span>';
-        }).join('');
-        return '<div class="floor-item"><div class="row space-between"><strong>' + escapeHTML(f.name) + '</strong><span class="sub">Открыто: ' + openCnt + ' / Всего: ' + fDefs.length + '</span></div><div>' + roomsHtml + '</div></div>';
+        const activeCnt = fDefs.filter(d => d.status !== 'Устранено').length;
+        const roomsHtml = f.rooms.length
+          ? f.rooms.map(r => {
+              const rActive = fDefs.filter(d => d.room === r && d.status !== 'Устранено').length;
+              return '<button type="button" class="room-pill room-pill-btn" data-action="filter-room" data-floor="' + escapeHTML(f.name) + '" data-room="' + escapeHTML(r) + '">' + escapeHTML(r) + ': <strong>' + rActive + '</strong></button>';
+            }).join('')
+          : '<span class="sub">Помещения не добавлены</span>';
+        return '<div class="floor-item"><div class="row space-between"><strong>' + escapeHTML(f.name) + '</strong><span class="sub">Не закрыто: ' + activeCnt + ' / Всего: ' + fDefs.length + '</span></div><div>' + roomsHtml + '</div></div>';
       }).join('');
     }
+
     function renderAdmin() {
       document.getElementById('floorsAdminList').innerHTML = state.floors.map((f, idx) =>
         '<div class="floor-item col">' +
           '<div class="row space-between"><strong>' + escapeHTML(f.name) + '</strong><div class="row">' +
-            '<button type="button" class="btn-outline btn-sm" onclick="renameFloor(' + idx + ')">Переименовать</button>' +
-            '<button type="button" class="btn-danger btn-sm" onclick="deleteFloor(' + idx + ')">Удалить</button>' +
+            '<button type="button" class="btn-outline btn-sm" data-action="rename-floor" data-idx="' + idx + '">Переименовать</button>' +
+            '<button type="button" class="btn-danger btn-sm" data-action="delete-floor" data-idx="' + idx + '">Удалить</button>' +
           '</div></div>' +
-          '<div>' + f.rooms.map((r, rIdx) => '<span class="room-pill">' + escapeHTML(r) + ' <a href="#" onclick="deleteRoom(' + idx + ',' + rIdx + ');return false;" style="color:var(--danger);text-decoration:none;">×</a></span>').join('') + '</div>' +
+          '<div>' + f.rooms.map((r, rIdx) => '<span class="room-pill">' + escapeHTML(r) + ' <button type="button" data-action="delete-room" data-fidx="' + idx + '" data-ridx="' + rIdx + '" style="background:transparent;padding:0 2px;color:var(--danger);font-size:14px;line-height:1;">×</button></span>').join('') + '</div>' +
           '<div class="row"><input id="newRoom_' + idx + '" placeholder="Новое помещение" style="flex:1" />' +
-          '<button type="button" class="btn-primary btn-sm" onclick="addRoom(' + idx + ')">+ Помещение</button></div>' +
+          '<button type="button" class="btn-primary btn-sm" data-action="add-room" data-idx="' + idx + '">+ Помещение</button></div>' +
         '</div>'
       ).join('');
-      document.getElementById('contractorsList').innerHTML = state.contractors.map((c, i) => '<div class="row space-between"><span>' + escapeHTML(c) + '</span><button type="button" class="btn-danger btn-sm" onclick="removeItem(\'contractors\',' + i + ')">×</button></div>').join('');
-      document.getElementById('repsList').innerHTML = state.reps.map((r, i) => '<div class="row space-between"><span>' + escapeHTML(r.name) + ' (' + escapeHTML(r.contractor) + ')</span><button type="button" class="btn-danger btn-sm" onclick="removeItem(\'reps\',' + i + ')">×</button></div>').join('');
-      document.getElementById('engineersList').innerHTML = state.engineers.map((e, i) => '<div class="row space-between"><span>' + escapeHTML(e) + '</span><button type="button" class="btn-danger btn-sm" onclick="removeItem(\'engineers\',' + i + ')">×</button></div>').join('');
-      document.getElementById('managersList').innerHTML = state.managers.map((m, i) => '<div class="row space-between"><span>' + escapeHTML(m) + '</span><button type="button" class="btn-danger btn-sm" onclick="removeItem(\'managers\',' + i + ')">×</button></div>').join('');
+
+      document.getElementById('contractorsList').innerHTML = state.contractors.map((c, i) => '<div class="row space-between"><span>' + escapeHTML(c) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="contractors" data-idx="' + i + '">×</button></div>').join('');
+      document.getElementById('repsList').innerHTML = state.reps.map((r, i) => '<div class="row space-between"><span>' + escapeHTML(r.name) + ' (' + escapeHTML(r.contractor) + ')</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="reps" data-idx="' + i + '">×</button></div>').join('');
+      document.getElementById('engineersList').innerHTML = state.engineers.map((e, i) => '<div class="row space-between"><span>' + escapeHTML(e) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="engineers" data-idx="' + i + '">×</button></div>').join('');
+      document.getElementById('managersList').innerHTML = state.managers.map((m, i) => '<div class="row space-between"><span>' + escapeHTML(m) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="managers" data-idx="' + i + '">×</button></div>').join('');
+
       document.getElementById('driveMain').value = state.drive.main;
       document.getElementById('drivePhotos').value = state.drive.photos;
       document.getElementById('driveDefects').value = state.drive.defects;
       document.getElementById('appsScriptUrl').value = state.drive.scriptUrl || '';
     }
-    function removeItem(key, idx) {
+
+    async function removeItem(key, idx) {
       const item = state[key][idx];
-      if (key === 'contractors' && state.defects.some(d => d.contractor === item)) return alert('Нельзя удалить подрядчика: есть связанные замечания');
-      if (key === 'engineers' && state.defects.some(d => d.engineer === item)) return alert('Нельзя удалить инженера: есть связанные замечания');
-      if (key === 'reps' && state.defects.some(d => d.contractor === item.contractor && d.rep === item.name)) return alert('Нельзя удалить ответственного: есть связанные замечания');
-      if (!confirm('Удалить выбранную запись?')) return;
+      if (item === undefined) return;
+      if (key === 'contractors' && state.defects.some(d => d.contractor === item)) {
+        return showToast('Нельзя удалить подрядчика: есть связанные замечания');
+      }
+      if (key === 'engineers' && state.defects.some(d => d.engineer === item)) {
+        return showToast('Нельзя удалить инженера: есть связанные замечания');
+      }
+      if (key === 'reps' && state.defects.some(d => d.contractor === item.contractor && d.rep === item.name)) {
+        return showToast('Нельзя удалить ответственного: есть связанные замечания');
+      }
+      const extraNote = key === 'contractors'
+        ? ' Также будут удалены ответственные, привязанные к этой организации.'
+        : '';
+      const ok = await openModal({ title: 'Подтверждение удаления', text: 'Удалить выбранную запись?' + extraNote, okText: 'Удалить' });
+      if (!ok) return;
+
       state[key].splice(idx, 1);
-      save();
+      if (key === 'contractors') {
+        state.reps = state.reps.filter(r => r.contractor !== item);
+        if (state.activeContractor === item) {
+          state.activeContractor = state.contractors[0] || '';
+        }
+      }
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
     }
-    function renameFloor(idx) {
-      const oldName = state.floors[idx].name;
-      const n = prompt('Новое название этажа:', oldName);
-      if (!n || !n.trim()) return;
-      const name = n.trim();
-      if (state.floors.some((f, i) => i !== idx && f.name.toLowerCase() === name.toLowerCase())) return alert('Такой этаж уже существует');
-      state.floors[idx].name = name;
-      state.defects.forEach(d => { if (d.floor === oldName) d.floor = name; });
-      save();
-      renderAll();
-    }
-    function deleteFloor(idx) {
+
+    async function renameFloor(idx) {
       const floor = state.floors[idx];
-      if (state.defects.some(d => d.floor === floor.name)) return alert('Нельзя удалить этаж: есть связанные замечания');
-      if (!confirm('Удалить этаж и все его помещения?')) return;
-      state.floors.splice(idx, 1);
-      save();
+      if (!floor) return;
+      const oldName = floor.name;
+      const result = await openModal({ title: 'Переименовать этаж', inputValue: oldName, okText: 'Сохранить' });
+      if (result === null) return;
+      const name = result.trim();
+      if (!name) return;
+      if (state.floors.some((f, i) => i !== idx && f.name.toLowerCase() === name.toLowerCase())) {
+        return showToast('Такой этаж уже существует');
+      }
+      floor.name = name;
+      state.defects.forEach(d => { if (d.floor === oldName) d.floor = name; });
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
     }
+
+    async function deleteFloor(idx) {
+      const floor = state.floors[idx];
+      if (!floor) return;
+      if (state.defects.some(d => d.floor === floor.name)) {
+        return showToast('Нельзя удалить этаж: есть связанные замечания');
+      }
+      const ok = await openModal({ title: 'Удаление этажа', text: 'Удалить этаж «' + floor.name + '» и все его помещения?', okText: 'Удалить' });
+      if (!ok) return;
+      state.floors.splice(idx, 1);
+      saveData({ sync: serverSupportsStateSync });
+      renderAll();
+    }
+
     function addRoom(idx) {
       const inp = document.getElementById('newRoom_' + idx);
+      if (!inp) return;
       const name = inp.value.trim();
       if (!name) return;
-      if (state.floors[idx].rooms.some(r => r.toLowerCase() === name.toLowerCase())) return alert('Такое помещение уже существует');
+      if (state.floors[idx].rooms.some(r => r.toLowerCase() === name.toLowerCase())) {
+        return showToast('Такое помещение уже существует');
+      }
       state.floors[idx].rooms.push(name);
-      save();
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
     }
+
     function deleteRoom(fIdx, rIdx) {
       const floor = state.floors[fIdx];
+      if (!floor) return;
       const room = floor.rooms[rIdx];
-      if (state.defects.some(d => d.floor === floor.name && d.room === room)) return alert('Нельзя удалить помещение: есть связанные замечания');
+      if (state.defects.some(d => d.floor === floor.name && d.room === room)) {
+        return showToast('Нельзя удалить помещение: есть связанные замечания');
+      }
       floor.rooms.splice(rIdx, 1);
-      save();
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
     }
 
@@ -869,19 +1268,47 @@
       return canvas.toDataURL('image/jpeg', 0.82);
     }
 
+    function commitDriveInputs({ showFeedback = false } = {}) {
+      const scriptUrl = document.getElementById('appsScriptUrl').value.trim();
+      if (scriptUrl && !SCRIPT_URL_RE.test(scriptUrl)) {
+        showToast('URL Apps Script должен заканчиваться на /exec');
+        return false;
+      }
+      state.drive.main = document.getElementById('driveMain').value.trim();
+      state.drive.photos = document.getElementById('drivePhotos').value.trim();
+      state.drive.defects = document.getElementById('driveDefects').value.trim();
+      state.drive.scriptUrl = scriptUrl;
+      saveLocal();
+      if (showFeedback) {
+        showToast(scriptUrl ? 'Настройки Google Диска сохранены' : 'URL очищен');
+      }
+      if (!scriptUrl) setSyncStatus('Google Диск не подключён');
+      else setSyncStatus('Готово к синхронизации');
+      return true;
+    }
+
+    // --- Обработчики событий ---
     document.getElementById('roleSelect').addEventListener('change', function() {
       state.role = this.value;
-      save();
+      saveLocal();
       renderAll();
     });
     document.getElementById('contractorSelect').addEventListener('change', function() {
       state.activeContractor = this.value;
-      save();
+      saveLocal();
       renderAll();
     });
-    document.getElementById('filterFloor').addEventListener('change', renderList);
+    document.getElementById('filterFloor').addEventListener('change', () => {
+      filterRoomName = '';
+      renderList();
+    });
     document.getElementById('filterStatus').addEventListener('change', renderList);
     document.getElementById('filterContractor').addEventListener('change', renderList);
+    document.getElementById('btnClearRoomFilter').addEventListener('click', () => {
+      filterRoomName = '';
+      renderList();
+    });
+
     document.getElementById('addFloor').addEventListener('change', populateAddRooms);
     document.getElementById('addContractor').addEventListener('change', populateAddReps);
     document.getElementById('addTemplate').addEventListener('change', function() {
@@ -898,102 +1325,198 @@
       } catch (error) {
         this.value = '';
         currentPhotoData = '';
-        alert(error.message);
+        showToast(error.message);
       }
     });
     document.getElementById('btnCreateDefect').addEventListener('click', createDefect);
-    document.querySelectorAll('#bottomNav button').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
-    document.querySelectorAll('#adminSubtabs button').forEach(btn => btn.addEventListener('click', () => switchAdminSub(btn.dataset.sub)));
+
+    document.querySelectorAll('#bottomNav button').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.querySelectorAll('#adminSubtabs button').forEach(btn => {
+      btn.addEventListener('click', () => switchAdminSub(btn.dataset.sub));
+    });
+
+    // Делегирование событий для динамических списков
+    document.getElementById('defectsContainer').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action="status"]');
+      if (!btn) return;
+      updateStatus(btn.dataset.id, btn.dataset.status);
+    });
+
+    document.getElementById('floorSummaryContainer').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action="filter-room"]');
+      if (!btn) return;
+      document.getElementById('filterFloor').value = btn.dataset.floor;
+      filterRoomName = btn.dataset.room;
+      switchTab('list');
+    });
+
+    document.getElementById('tab-admin').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'rename-floor') renameFloor(Number(btn.dataset.idx));
+      else if (action === 'delete-floor') deleteFloor(Number(btn.dataset.idx));
+      else if (action === 'add-room') addRoom(Number(btn.dataset.idx));
+      else if (action === 'delete-room') deleteRoom(Number(btn.dataset.fidx), Number(btn.dataset.ridx));
+      else if (action === 'remove-item') removeItem(btn.dataset.key, Number(btn.dataset.idx));
+    });
+
     document.getElementById('btnAddFloor').addEventListener('click', function() {
       const v = document.getElementById('newFloorName').value.trim();
       if (!v) return;
-      if (state.floors.some(f => f.name.toLowerCase() === v.toLowerCase())) return alert('Такой этаж уже существует');
+      if (state.floors.some(f => f.name.toLowerCase() === v.toLowerCase())) {
+        return showToast('Такой этаж уже существует');
+      }
       state.floors.push({ id: 'f' + Date.now(), name: v, rooms: [] });
       document.getElementById('newFloorName').value = '';
-      save();
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
     });
+
     document.getElementById('btnAddContractor').addEventListener('click', function() {
       const v = document.getElementById('newContractorName').value.trim();
       if (!v) return;
-      if (state.contractors.some(c => c.toLowerCase() === v.toLowerCase())) return alert('Такой подрядчик уже существует');
+      if (state.contractors.some(c => c.toLowerCase() === v.toLowerCase())) {
+        return showToast('Такой подрядчик уже существует');
+      }
       state.contractors.push(v);
       if (!state.activeContractor) state.activeContractor = v;
       document.getElementById('newContractorName').value = '';
-      save();
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
     });
+
     document.getElementById('btnAddRep').addEventListener('click', function() {
       const name = document.getElementById('newRepName').value.trim();
       const contractor = document.getElementById('repContractorSelect').value;
       if (!name || !contractor) return;
+      if (state.reps.some(r => r.contractor === contractor && r.name.toLowerCase() === name.toLowerCase())) {
+        return showToast('Этот ответственный уже добавлен');
+      }
       state.reps.push({ contractor, name });
       document.getElementById('newRepName').value = '';
-      save();
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
     });
+
     document.getElementById('btnAddEngineer').addEventListener('click', function() {
       const v = document.getElementById('newEngineerName').value.trim();
       if (!v) return;
-      if (!state.engineers.includes(v)) state.engineers.push(v);
+      if (state.engineers.some(e => e.toLowerCase() === v.toLowerCase())) {
+        return showToast('Этот инженер уже добавлен');
+      }
+      state.engineers.push(v);
       document.getElementById('newEngineerName').value = '';
-      save();
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
     });
+
     document.getElementById('btnAddManager').addEventListener('click', function() {
       const v = document.getElementById('newManagerName').value.trim();
       if (!v) return;
-      if (!state.managers.includes(v)) state.managers.push(v);
+      if (state.managers.some(m => m.toLowerCase() === v.toLowerCase())) {
+        return showToast('Этот руководитель уже добавлен');
+      }
+      state.managers.push(v);
       document.getElementById('newManagerName').value = '';
-      save();
+      saveData({ sync: serverSupportsStateSync });
       renderAll();
     });
+
     ['driveMain', 'drivePhotos', 'driveDefects', 'appsScriptUrl'].forEach(id => {
-      document.getElementById(id).addEventListener('change', function() {
-        const scriptUrl = document.getElementById('appsScriptUrl').value.trim();
-        if (scriptUrl && !/^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec$/.test(scriptUrl)) {
-          alert('Укажите корректный URL веб-приложения Apps Script, заканчивающийся на /exec');
-          renderAdmin();
-          return;
-        }
-        state.drive.main = document.getElementById('driveMain').value.trim();
-        state.drive.photos = document.getElementById('drivePhotos').value.trim();
-        state.drive.defects = document.getElementById('driveDefects').value.trim();
-        state.drive.scriptUrl = scriptUrl;
-        save();
-      });
+      document.getElementById(id).addEventListener('change', () => commitDriveInputs({ showFeedback: false }));
     });
-    document.getElementById('btnSyncNow').addEventListener('click', syncWithDrive);
-    document.getElementById('btnExportCSV').addEventListener('click', function() {
-      const rows = [['Дата', 'Этаж', 'Помещение', 'Система', 'Подрядчик', 'Ответственный', 'Инженер СК', 'Описание', 'Статус', 'Срок']];
-      visibleDefects().forEach(d => rows.push([d.date, d.floor, d.room, d.system, d.contractor, d.rep, d.engineer, d.desc, d.status, d.dueDate]));
+    document.getElementById('btnSaveDrive').addEventListener('click', () => commitDriveInputs({ showFeedback: true }));
+    document.getElementById('btnSyncNow').addEventListener('click', () => {
+      if (!commitDriveInputs({ showFeedback: false })) return;
+      syncWithDrive({ pull: true });
+    });
+
+    document.getElementById('btnExportCSV').addEventListener('click', async function() {
+      const rows = [['Дата', 'Этаж', 'Помещение', 'Система', 'Подрядчик', 'Ответственный', 'Инженер СК', 'Описание', 'Статус', 'Срок', 'Фото']];
+      visibleDefects().forEach(d => rows.push([d.date, d.floor, d.room, d.system, d.contractor, d.rep, d.engineer, d.desc, d.status, d.dueDate, d.photoUrl || '']));
       const cell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
       const csv = '\uFEFF' + rows.map(r => r.map(cell).join(';')).join('\r\n');
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'reestr_zamechaniy.csv';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+
+      // Попытка нативного «Поделиться» (удобно в мобильном Telegram/iOS/Android)
+      if (navigator.share && navigator.canShare) {
+        try {
+          const file = new File([blob], 'reestr_zamechaniy.csv', { type: 'text/csv' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: 'Реестр замечаний' });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      // Обычное скачивание для десктопа/браузера + запасное окно копирования для WebView Telegram
+      try {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'reestr_zamechaniy.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch {}
+
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) {
+        const copy = await openModal({
+          title: 'Экспорт CSV',
+          text: 'Если файл не скачался автоматически в Telegram, скопируйте таблицу ниже и вставьте в Excel/Google Таблицы:',
+          textareaValue: csv.replace(/^\uFEFF/, ''),
+          okText: 'Скопировать',
+          cancelText: 'Закрыть'
+        });
+        if (copy && navigator.clipboard) {
+          try {
+            await navigator.clipboard.writeText(csv.replace(/^\uFEFF/, ''));
+            showToast('CSV скопирован в буфер обмена');
+          } catch {}
+        }
+      }
     });
-    document.getElementById('btnResetDemo').addEventListener('click', function() {
-      if (!confirm('Сбросить данные к исходным?')) return;
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(LEGACY_STORAGE_KEY);
-      localStorage.removeItem(PENDING_PHOTOS_KEY);
+
+    document.getElementById('btnResetDemo').addEventListener('click', async function() {
+      const ok = await openModal({
+        title: 'Сброс данных',
+        text: 'Удалить все локальные замечания, фотографии и настройки и вернуть демо-данные?',
+        okText: 'Сбросить'
+      });
+      if (!ok) return;
+      safeStorageRemove(STORAGE_KEY);
+      LEGACY_KEYS.forEach(safeStorageRemove);
+      safeStorageRemove(PENDING_DEFECTS_KEY);
+      safeStorageRemove(LEGACY_PENDING_PHOTOS_KEY);
+      safeStorageRemove(SYNC_PENDING_KEY);
+      await deletePhotoDB();
       location.reload();
     });
+
     window.addEventListener('online', () => {
-      if (localStorage.getItem('stroycontrol_sync_pending') === 'true') syncWithDrive();
+      if (state.drive.scriptUrl && (safeStorageGet(SYNC_PENDING_KEY) === 'true' || getPendingDefectIds().length > 0)) {
+        syncWithDrive({ pull: true });
+      }
     });
     setInterval(() => {
-      if (navigator.onLine && state.drive.scriptUrl && localStorage.getItem('stroycontrol_sync_pending') === 'true') syncWithDrive();
+      if (navigator.onLine && state.drive.scriptUrl && (safeStorageGet(SYNC_PENDING_KEY) === 'true' || getPendingDefectIds().length > 0)) {
+        syncWithDrive({ pull: false });
+      }
     }, 60000);
 
     migrateLegacyPhotos().finally(() => {
       renderAll();
-      if (localStorage.getItem('stroycontrol_sync_pending') === 'true') queueDriveSync();
-      else setSyncStatus(state.drive.scriptUrl ? 'Готово к синхронизации' : 'Google Диск не подключён');
+      if (state.drive.scriptUrl) {
+        syncWithDrive({ pull: true });
+      } else {
+        setSyncStatus('Google Диск не подключён');
+      }
     });
   </script>
 </body>
