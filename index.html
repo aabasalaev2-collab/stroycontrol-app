@@ -389,13 +389,14 @@
 
     <!-- TAB 3: СВОДКА -->
     <section id="tab-summary" class="hidden">
-      <div class="card">
+      <div class="card col">
         <div class="grid-2">
           <div class="stat-box"><div class="stat-num" id="stTotal">0</div><div class="stat-lbl">Всего</div></div>
           <div class="stat-box"><div class="stat-num" id="stOpen" style="color:var(--danger)">0</div><div class="stat-lbl">Открыто / В работе</div></div>
           <div class="stat-box"><div class="stat-num" id="stCheck" style="color:var(--primary)">0</div><div class="stat-lbl">На проверке</div></div>
           <div class="stat-box"><div class="stat-num" id="stDone" style="color:var(--ok)">0</div><div class="stat-lbl">Устранено</div></div>
         </div>
+        <button type="button" id="btnSendSummaryTg" class="btn-primary hidden">📨 Отправить сводку статусов в Telegram</button>
       </div>
       <div class="card col">
         <h3>Свод по этажам и помещениям</h3>
@@ -523,9 +524,10 @@
       window.Telegram.WebApp.expand();
     }
 
-    const STORAGE_KEY = 'stroycontrol_state_v5';
-    const LEGACY_KEYS = ['stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
-    const PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
+    const STORAGE_KEY = 'stroycontrol_state_v6';
+    const LEGACY_KEYS = ['stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+    const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
+    const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
     const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
     const SYNC_PENDING_KEY = 'stroycontrol_sync_pending';
     const DB_NAME = 'stroycontrol_photos';
@@ -536,14 +538,13 @@
     let currentTab = 'list';
     let filterRoomName = '';
     let editingDefectId = null;
-    // Элемент массива draftPhotos: { key: string|null, dataUrl: string }
+    // Элемент draftPhotos: { key: string|null, dataUrl: string }
     let draftPhotos = [];
     let removedPhotoKeys = [];
     let syncTimer = null;
     let syncInProgress = false;
     let syncAgain = false;
     let toastTimer = null;
-    let serverSupportsStateSync = false;
 
     function localISO(date = new Date()) {
       const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -677,17 +678,22 @@
       });
     }
 
+    function currentActorLabel() {
+      const tgUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
+      const tgName = tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : '';
+      let roleLabel = 'Инженер СК';
+      if (state.role === 'contractor') roleLabel = 'Подрядчик (' + (state.activeContractor || 'не указан') + ')';
+      else if (state.role === 'manager') roleLabel = 'Руководитель';
+      return tgName ? roleLabel + ' — ' + tgName : roleLabel;
+    }
+
     function normalizeDefect(d) {
       const photoIds = validArray(d.photoIds).map(String).filter(Boolean);
       const photoUrls = validArray(d.photoUrls).map(String).filter(Boolean);
       if (!photoUrls.length && typeof d.photoUrl === 'string' && d.photoUrl.trim()) {
         d.photoUrl.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).forEach(u => photoUrls.push(u));
       }
-      return {
-        ...d,
-        photoIds,
-        photoUrls
-      };
+      return { ...d, photoIds, photoUrls };
     }
 
     function loadState() {
@@ -725,6 +731,7 @@
       state.activeContractor = state.contractors[0] || '';
     }
 
+    // --- IndexedDB для фото ---
     function openPhotoDB() {
       return new Promise((resolve, reject) => {
         if (!window.indexedDB) return reject(new Error('IndexedDB недоступна'));
@@ -776,12 +783,12 @@
         req.onblocked = () => resolve();
       });
     }
-    async function migrateLegacyPhotos() {
+
+    async function migrateLegacyData() {
       let changed = false;
       for (const defect of state.defects) {
         if (!Array.isArray(defect.photoIds)) defect.photoIds = [];
         if (!Array.isArray(defect.photoUrls)) defect.photoUrls = [];
-
         if (typeof defect.photo === 'string' && defect.photo.startsWith('data:image/')) {
           try {
             const key = String(defect.id);
@@ -789,9 +796,7 @@
             if (!defect.photoIds.includes(key)) defect.photoIds.push(key);
             delete defect.photo;
             changed = true;
-          } catch (error) {
-            console.error('Не удалось перенести фотографию', error);
-          }
+          } catch {}
         } else if (defect.photo === true || defect.photo === 'indexeddb') {
           const key = String(defect.id);
           if (!defect.photoIds.includes(key)) defect.photoIds.push(key);
@@ -803,41 +808,82 @@
         }
       }
       if (changed) saveLocal();
+
+      try {
+        const legacyIds = JSON.parse(safeStorageGet(LEGACY_PENDING_DEFECTS_KEY, '[]') || '[]');
+        if (Array.isArray(legacyIds) && legacyIds.length) {
+          legacyIds.forEach(id => enqueueAction({ type: 'createDefect', id: String(id) }));
+          safeStorageRemove(LEGACY_PENDING_DEFECTS_KEY);
+        }
+      } catch {}
     }
 
     function saveLocal() {
       const ok = safeStorageSet(STORAGE_KEY, JSON.stringify(state));
-      if (!ok) {
-        showToast('Не удалось сохранить локально: освободите память браузера');
-      }
+      if (!ok) showToast('Не удалось сохранить локально: освободите память браузера');
       return ok;
     }
 
-    function getPendingDefectIds() {
-      try { return JSON.parse(safeStorageGet(PENDING_DEFECTS_KEY, '[]') || '[]').map(String); }
-      catch { return []; }
-    }
-    function setPendingDefectIds(ids) {
-      safeStorageSet(PENDING_DEFECTS_KEY, JSON.stringify([...new Set(ids.map(String))]));
-    }
-    function addPendingDefectId(id) {
-      const ids = getPendingDefectIds();
-      ids.push(String(id));
-      setPendingDefectIds(ids);
-      safeStorageSet(SYNC_PENDING_KEY, 'true');
-    }
-    function removePendingDefectId(id) {
-      const next = getPendingDefectIds().filter(x => x !== String(id));
-      setPendingDefectIds(next);
-      if (!next.length) safeStorageSet(SYNC_PENDING_KEY, 'false');
-    }
-
-    function saveData({ sync = true } = {}) {
-      const ok = saveLocal();
-      if (ok && sync && state.drive.scriptUrl && (getPendingDefectIds().length > 0 || serverSupportsStateSync)) {
-        queueDriveSync();
+    // --- Очередь действий синхронизации ---
+    function getPendingActions() {
+      try {
+        const parsed = JSON.parse(safeStorageGet(PENDING_ACTIONS_KEY, '[]') || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
       }
-      return ok;
+    }
+    function setPendingActions(actions) {
+      safeStorageSet(PENDING_ACTIONS_KEY, JSON.stringify(actions));
+      safeStorageSet(SYNC_PENDING_KEY, actions.length ? 'true' : 'false');
+    }
+    function getPendingIdSet() {
+      return new Set(getPendingActions().map(a => String(a.id)));
+    }
+    function enqueueAction(action) {
+      const actions = getPendingActions();
+      const targetId = String(action.id);
+
+      if (action.type === 'deleteDefect') {
+        const hadUnsentCreate = actions.some(a => a.type === 'createDefect' && String(a.id) === targetId);
+        const filtered = actions.filter(a => String(a.id) !== targetId);
+        if (!hadUnsentCreate) filtered.push(action);
+        setPendingActions(filtered);
+        return;
+      }
+
+      if (action.type === 'updateStatus') {
+        const existingIdx = actions.findIndex(a => a.type === 'updateStatus' && String(a.id) === targetId);
+        if (existingIdx !== -1) {
+          actions[existingIdx] = {
+            ...actions[existingIdx],
+            status: action.status,
+            changedBy: action.changedBy,
+            defect: action.defect
+          };
+          setPendingActions(actions);
+          return;
+        }
+      }
+
+      if (action.type === 'updateDefect') {
+        if (actions.some(a => a.type === 'createDefect' && String(a.id) === targetId)) {
+          return;
+        }
+        const existingIdx = actions.findIndex(a => a.type === 'updateDefect' && String(a.id) === targetId);
+        if (existingIdx !== -1) {
+          actions[existingIdx] = {
+            ...actions[existingIdx],
+            newPhotoKeys: [...new Set([...(actions[existingIdx].newPhotoKeys || []), ...(action.newPhotoKeys || [])])],
+            changedBy: action.changedBy
+          };
+          setPendingActions(actions);
+          return;
+        }
+      }
+
+      actions.push(action);
+      setPendingActions(actions);
     }
 
     function setSyncStatus(text, tone = '') {
@@ -846,14 +892,14 @@
       el.className = 'sync-status' + (tone ? ' ' + tone : '');
     }
 
-    function queueDriveSync() {
+    function queueDriveSync({ delay = 400 } = {}) {
       clearTimeout(syncTimer);
       if (!state.drive.scriptUrl) {
         setSyncStatus('Google Диск не подключён');
         return;
       }
       setSyncStatus('Ожидает синхронизации…');
-      syncTimer = setTimeout(() => syncWithDrive({ pull: false }), 500);
+      syncTimer = setTimeout(() => syncWithDrive({ pull: false }), delay);
     }
 
     async function postToScript(payload) {
@@ -881,7 +927,7 @@
 
     function mergeRemoteDefects(remoteDefects) {
       if (!Array.isArray(remoteDefects) || !remoteDefects.length) return false;
-      const pendingSet = new Set(getPendingDefectIds());
+      const pendingIds = getPendingIdSet();
       const localMap = new Map(state.defects.map(d => [String(d.id), d]));
       let changed = false;
 
@@ -931,13 +977,17 @@
             photoUrls: remoteUrls
           });
           changed = true;
-        } else if (!pendingSet.has(key)) {
+        } else if (!pendingIds.has(key)) {
           if (remoteUrls.length && JSON.stringify(existing.photoUrls) !== JSON.stringify(remoteUrls)) {
             existing.photoUrls = remoteUrls;
             changed = true;
           }
           if (r.status && existing.status !== r.status) {
             existing.status = String(r.status);
+            changed = true;
+          }
+          if (r.desc && existing.desc !== r.desc) {
+            existing.desc = String(r.desc);
             changed = true;
           }
         }
@@ -959,69 +1009,143 @@
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const result = await response.json();
       if (result.ok === false) throw new Error(result.error || 'Ошибка чтения таблицы');
-      if (result.supportsStateSync) serverSupportsStateSync = true;
       const updated = mergeRemoteDefects(result.defects);
       if (updated) renderAll();
       return Array.isArray(result.defects) ? result.defects.length : 0;
     }
 
-    async function syncWithDrive({ pull = true } = {}) {
+    async function processSingleAction(act) {
+      const defect = state.defects.find(d => String(d.id) === String(act.id));
+
+      if (act.type === 'createDefect') {
+        if (!defect) return;
+        const photosData = [];
+        for (const pKey of validArray(defect.photoIds)) {
+          try {
+            const data = await getPhoto(pKey);
+            if (data) photosData.push(data);
+          } catch {}
+        }
+        const res = await postToScript({
+          action: 'createDefect',
+          id: defect.id,
+          date: defect.date,
+          dueDate: defect.dueDate,
+          floor: defect.floor,
+          room: defect.room,
+          system: defect.system,
+          contractor: defect.contractor,
+          rep: defect.rep,
+          engineer: defect.engineer,
+          desc: defect.desc,
+          status: defect.status,
+          photo: photosData[0] || '',
+          photos: photosData
+        });
+        if (res) {
+          const urls = validArray(res.photoUrls).map(String).filter(Boolean);
+          if (!urls.length && res.photoUrl) urls.push(String(res.photoUrl));
+          if (urls.length) {
+            defect.photoUrls = [...new Set([...validArray(defect.photoUrls), ...urls])];
+            saveLocal();
+          }
+        }
+        return;
+      }
+
+      if (act.type === 'updateStatus') {
+        const snapshot = defect || act.defect || {};
+        await postToScript({
+          action: 'updateStatus',
+          id: act.id,
+          oldStatus: act.oldStatus || '',
+          status: act.status,
+          changedBy: act.changedBy || currentActorLabel(),
+          defect: {
+            id: snapshot.id || act.id,
+            date: snapshot.date || localISO(),
+            dueDate: snapshot.dueDate || '',
+            floor: snapshot.floor || '',
+            room: snapshot.room || '',
+            system: snapshot.system || '',
+            contractor: snapshot.contractor || '',
+            rep: snapshot.rep || '',
+            engineer: snapshot.engineer || '',
+            desc: snapshot.desc || '',
+            photoUrls: validArray(snapshot.photoUrls)
+          }
+        });
+        return;
+      }
+
+      if (act.type === 'updateDefect') {
+        if (!defect) return;
+        const newPhotosData = [];
+        for (const pKey of validArray(act.newPhotoKeys)) {
+          try {
+            const data = await getPhoto(pKey);
+            if (data) newPhotosData.push(data);
+          } catch {}
+        }
+        const res = await postToScript({
+          action: 'updateDefect',
+          id: defect.id,
+          date: defect.date,
+          dueDate: defect.dueDate,
+          floor: defect.floor,
+          room: defect.room,
+          system: defect.system,
+          contractor: defect.contractor,
+          rep: defect.rep,
+          engineer: defect.engineer,
+          desc: defect.desc,
+          status: defect.status,
+          oldStatus: act.oldStatus || '',
+          changedBy: act.changedBy || currentActorLabel(),
+          photoUrls: validArray(defect.photoUrls),
+          newPhotos: newPhotosData
+        });
+        if (res) {
+          const urls = validArray(res.photoUrls).map(String).filter(Boolean);
+          if (urls.length) {
+            defect.photoUrls = urls;
+            saveLocal();
+          }
+        }
+        return;
+      }
+
+      if (act.type === 'deleteDefect') {
+        await postToScript({
+          action: 'deleteDefect',
+          id: act.id,
+          defect: act.defect || null
+        });
+      }
+    }
+
+    async function syncWithDrive({ pull = true, silentToast = true } = {}) {
       clearTimeout(syncTimer);
       syncTimer = null;
       if (!state.drive.scriptUrl) {
         setSyncStatus('Укажите URL Apps Script', 'error');
-        return;
+        return false;
       }
       if (syncInProgress) {
         syncAgain = true;
-        return;
+        return false;
       }
       syncInProgress = true;
       setSyncStatus('Синхронизация…');
       try {
-        const pendingIds = getPendingDefectIds();
-        for (const id of pendingIds) {
-          const defect = state.defects.find(d => String(d.id) === String(id));
-          if (!defect) {
-            removePendingDefectId(id);
-            continue;
-          }
-          const photosData = [];
-          for (const pKey of validArray(defect.photoIds)) {
-            try {
-              const data = await getPhoto(pKey);
-              if (data) photosData.push(data);
-            } catch {}
-          }
-          const res = await postToScript({
-            action: 'createDefect',
-            id: defect.id,
-            date: defect.date,
-            dueDate: defect.dueDate,
-            floor: defect.floor,
-            room: defect.room,
-            system: defect.system,
-            contractor: defect.contractor,
-            rep: defect.rep,
-            engineer: defect.engineer,
-            desc: defect.desc,
-            status: defect.status,
-            photo: photosData[0] || '',
-            photos: photosData
-          });
-          if (res) {
-            const urls = validArray(res.photoUrls).map(String).filter(Boolean);
-            if (!urls.length && res.photoUrl) urls.push(String(res.photoUrl));
-            if (urls.length) {
-              defect.photoUrls = [...new Set([...validArray(defect.photoUrls), ...urls])];
-              saveLocal();
-            }
-          }
-          removePendingDefectId(id);
-        }
-
-        if (serverSupportsStateSync) {
-          await postToScript({ action: 'saveState', state: state, sentAt: new Date().toISOString() });
+        while (true) {
+          const actions = getPendingActions();
+          if (!actions.length) break;
+          const head = actions[0];
+          await processSingleAction(head);
+          const latest = getPendingActions();
+          latest.shift();
+          setPendingActions(latest);
         }
 
         let remoteCount = null;
@@ -1033,16 +1157,38 @@
         const suffix = remoteCount !== null ? ' (в таблице: ' + remoteCount + ')' : '';
         setSyncStatus('Синхронизировано: ' + new Date().toLocaleTimeString('ru-RU') + suffix, 'ok');
         renderList();
+        if (!silentToast) showToast('Синхронизация выполнена');
+        return true;
       } catch (error) {
         console.error('Ошибка синхронизации', error);
         safeStorageSet(SYNC_PENDING_KEY, 'true');
         setSyncStatus('Не синхронизировано: ' + (error.message || 'ошибка сети') + '. Данные сохранены локально.', 'error');
+        return false;
       } finally {
         syncInProgress = false;
         if (syncAgain) {
           syncAgain = false;
-          queueDriveSync();
+          queueDriveSync({ delay: 300 });
         }
+      }
+    }
+
+    async function sendSummaryReportToTelegram() {
+      if (!state.drive.scriptUrl) {
+        return showToast('Сначала укажите URL Apps Script в разделе Управление → Google Диск');
+      }
+      const btn = document.getElementById('btnSendSummaryTg');
+      btn.disabled = true;
+      try {
+        if (getPendingActions().length > 0) {
+          await syncWithDrive({ pull: false });
+        }
+        await postToScript({ action: 'sendSummaryReport' });
+        showToast('Сводка по статусам отправлена в Telegram');
+      } catch (err) {
+        showToast('Ошибка отправки сводки: ' + (err.message || 'проверьте Apps Script'));
+      } finally {
+        btn.disabled = false;
       }
     }
 
@@ -1157,17 +1303,24 @@
       });
       if (!ok) return;
 
+      const snapshot = { floor: d.floor, room: d.room, contractor: d.contractor, rep: d.rep, desc: d.desc };
       for (const pKey of validArray(d.photoIds)) {
         await deletePhoto(pKey);
       }
       state.defects.splice(idx, 1);
-      removePendingDefectId(d.id);
       if (String(editingDefectId) === String(d.id)) {
         resetDefectForm();
       }
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
+      enqueueAction({ type: 'deleteDefect', id: String(d.id), defect: snapshot });
       renderAll();
-      showToast('Замечание удалено');
+
+      if (state.drive.scriptUrl) {
+        showToast('Удаление синхронизируется с таблицей…');
+        await syncWithDrive({ pull: false });
+      } else {
+        showToast('Замечание удалено локально');
+      }
     }
 
     function syncTabDOM() {
@@ -1192,6 +1345,7 @@
       }
       document.querySelector('[data-tab="add"]').classList.toggle('hidden', !isSK);
       document.querySelector('[data-tab="admin"]').classList.toggle('hidden', !isSK);
+      document.getElementById('btnSendSummaryTg').classList.toggle('hidden', isContractor || !state.drive.scriptUrl);
       if (!isSK && editingDefectId !== null) {
         resetDefectForm();
       }
@@ -1314,8 +1468,8 @@
         const isEdit = editingDefectId !== null;
         const targetId = isEdit ? editingDefectId : Date.now();
         const finalPhotoIds = [];
+        const newlyAddedPhotoKeys = [];
 
-        // Сохраняем новые фото в IndexedDB, существующие оставляем с прежними ключами
         for (let i = 0; i < draftPhotos.length; i++) {
           const item = draftPhotos[i];
           if (item.key) {
@@ -1324,10 +1478,10 @@
             const newKey = targetId + '_' + Date.now() + '_' + i;
             await putPhoto(newKey, item.dataUrl);
             finalPhotoIds.push(newKey);
+            newlyAddedPhotoKeys.push(newKey);
           }
         }
 
-        // Удаляем из IndexedDB фото, снятые пользователем при редактировании
         for (const oldKey of removedPhotoKeys) {
           if (!finalPhotoIds.includes(oldKey)) {
             await deletePhoto(oldKey);
@@ -1341,6 +1495,7 @@
             showToast('Замечание не найдено');
             return;
           }
+          const oldStatus = existing.status;
           existing.floor = document.getElementById('addFloor').value;
           existing.room = document.getElementById('addRoom').value;
           existing.system = document.getElementById('addSystem').value;
@@ -1354,8 +1509,15 @@
           existing.updatedAt = new Date().toISOString();
 
           if (!saveLocal()) return;
-          if (serverSupportsStateSync) queueDriveSync();
-          showToast('Замечание обновлено');
+          enqueueAction({
+            type: 'updateDefect',
+            id: String(targetId),
+            oldStatus,
+            newPhotoKeys: newlyAddedPhotoKeys,
+            changedBy: currentActorLabel()
+          });
+          if (state.drive.scriptUrl) queueDriveSync({ delay: 200 });
+          showToast(oldStatus !== existing.status ? 'Сохранено, уведомление о статусе отправляется…' : 'Замечание обновлено');
         } else {
           state.defects.unshift({
             id: targetId,
@@ -1373,8 +1535,8 @@
             photoUrls: []
           });
           if (!saveLocal()) return;
-          addPendingDefectId(targetId);
-          if (state.drive.scriptUrl) queueDriveSync();
+          enqueueAction({ type: 'createDefect', id: String(targetId) });
+          if (state.drive.scriptUrl) queueDriveSync({ delay: 200 });
           showToast('Замечание сохранено');
         }
 
@@ -1393,10 +1555,30 @@
       if (!d) return;
       if (state.role === 'contractor' && (d.contractor !== state.activeContractor || newStatus !== 'На проверке')) return;
       if (!['sk', 'contractor'].includes(state.role)) return;
+
+      const oldStatus = d.status;
+      if (oldStatus === newStatus) return;
+
       d.status = newStatus;
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
+
+      enqueueAction({
+        type: 'updateStatus',
+        id: String(d.id),
+        oldStatus,
+        status: newStatus,
+        changedBy: currentActorLabel(),
+        defect: clone(d)
+      });
+
       renderAll();
-      showToast('Статус обновлён: ' + newStatus);
+
+      if (state.drive.scriptUrl) {
+        showToast('Статус «' + newStatus + '» — отправка в Telegram…');
+        syncWithDrive({ pull: false });
+      } else {
+        showToast('Статус обновлён локально (подключите Apps Script для Telegram)');
+      }
     }
 
     function renderList() {
@@ -1410,7 +1592,7 @@
         document.getElementById('activeRoomFilterLabel').textContent = 'Фильтр по помещению: ' + filterRoomName;
       }
 
-      const pendingSet = new Set(getPendingDefectIds());
+      const pendingSet = getPendingIdSet();
       const items = visibleDefects().filter(d =>
         (!fFloor || d.floor === fFloor) &&
         (!filterRoomName || d.room === filterRoomName) &&
@@ -1440,7 +1622,7 @@
         }
 
         const isPending = state.drive.scriptUrl && pendingSet.has(String(d.id));
-        const syncBadge = isPending ? '<span class="unsynced-dot" title="Ожидает отправки на Диск"></span>' : '';
+        const syncBadge = isPending ? '<span class="unsynced-dot" title="Ожидает отправки на сервер"></span>' : '';
 
         const pIds = validArray(d.photoIds);
         const photosGridHtml = pIds.length
@@ -1552,7 +1734,7 @@
           state.activeContractor = state.contractors[0] || '';
         }
       }
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     }
 
@@ -1569,7 +1751,7 @@
       }
       floor.name = name;
       state.defects.forEach(d => { if (d.floor === oldName) d.floor = name; });
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     }
 
@@ -1582,7 +1764,7 @@
       const ok = await openModal({ title: 'Удаление этажа', text: 'Удалить этаж «' + floor.name + '» и все его помещения?', okText: 'Удалить' });
       if (!ok) return;
       state.floors.splice(idx, 1);
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     }
 
@@ -1595,7 +1777,7 @@
         return showToast('Такое помещение уже существует');
       }
       state.floors[idx].rooms.push(name);
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     }
 
@@ -1607,7 +1789,7 @@
         return showToast('Нельзя удалить помещение: есть связанные замечания');
       }
       floor.rooms.splice(rIdx, 1);
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     }
 
@@ -1677,6 +1859,7 @@
       state.drive.defects = document.getElementById('driveDefects').value.trim();
       state.drive.scriptUrl = scriptUrl;
       saveLocal();
+      applyRoleUI();
       if (showFeedback) {
         showToast(scriptUrl ? 'Настройки Google Диска сохранены' : 'URL очищен');
       }
@@ -1744,6 +1927,7 @@
       resetDefectForm();
       switchTab('list');
     });
+    document.getElementById('btnSendSummaryTg').addEventListener('click', sendSummaryReportToTelegram);
 
     document.getElementById('btnCloseLightbox').addEventListener('click', () => {
       document.getElementById('lightboxBackdrop').classList.add('hidden');
@@ -1763,7 +1947,6 @@
       btn.addEventListener('click', () => switchAdminSub(btn.dataset.sub));
     });
 
-    // Делегирование событий для реестра
     document.getElementById('defectsContainer').addEventListener('click', e => {
       const img = e.target.closest('img[data-action="open-lightbox"]');
       if (img && img.src) {
@@ -1805,7 +1988,7 @@
       }
       state.floors.push({ id: 'f' + Date.now(), name: v, rooms: [] });
       document.getElementById('newFloorName').value = '';
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     });
 
@@ -1818,7 +2001,7 @@
       state.contractors.push(v);
       if (!state.activeContractor) state.activeContractor = v;
       document.getElementById('newContractorName').value = '';
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     });
 
@@ -1831,7 +2014,7 @@
       }
       state.reps.push({ contractor, name });
       document.getElementById('newRepName').value = '';
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     });
 
@@ -1843,7 +2026,7 @@
       }
       state.engineers.push(v);
       document.getElementById('newEngineerName').value = '';
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     });
 
@@ -1855,7 +2038,7 @@
       }
       state.managers.push(v);
       document.getElementById('newManagerName').value = '';
-      saveData({ sync: serverSupportsStateSync });
+      saveLocal();
       renderAll();
     });
 
@@ -1865,7 +2048,7 @@
     document.getElementById('btnSaveDrive').addEventListener('click', () => commitDriveInputs({ showFeedback: true }));
     document.getElementById('btnSyncNow').addEventListener('click', () => {
       if (!commitDriveInputs({ showFeedback: false })) return;
-      syncWithDrive({ pull: true });
+      syncWithDrive({ pull: true, silentToast: false });
     });
 
     document.getElementById('btnExportCSV').addEventListener('click', async function() {
@@ -1927,7 +2110,8 @@
       if (!ok) return;
       safeStorageRemove(STORAGE_KEY);
       LEGACY_KEYS.forEach(safeStorageRemove);
-      safeStorageRemove(PENDING_DEFECTS_KEY);
+      safeStorageRemove(PENDING_ACTIONS_KEY);
+      safeStorageRemove(LEGACY_PENDING_DEFECTS_KEY);
       safeStorageRemove(LEGACY_PENDING_PHOTOS_KEY);
       safeStorageRemove(SYNC_PENDING_KEY);
       await deletePhotoDB();
@@ -1935,17 +2119,17 @@
     });
 
     window.addEventListener('online', () => {
-      if (state.drive.scriptUrl && (safeStorageGet(SYNC_PENDING_KEY) === 'true' || getPendingDefectIds().length > 0)) {
+      if (state.drive.scriptUrl && (safeStorageGet(SYNC_PENDING_KEY) === 'true' || getPendingActions().length > 0)) {
         syncWithDrive({ pull: true });
       }
     });
     setInterval(() => {
-      if (navigator.onLine && state.drive.scriptUrl && (safeStorageGet(SYNC_PENDING_KEY) === 'true' || getPendingDefectIds().length > 0)) {
+      if (navigator.onLine && state.drive.scriptUrl && (safeStorageGet(SYNC_PENDING_KEY) === 'true' || getPendingActions().length > 0)) {
         syncWithDrive({ pull: false });
       }
     }, 60000);
 
-    migrateLegacyPhotos().finally(() => {
+    migrateLegacyData().finally(() => {
       renderAll();
       if (state.drive.scriptUrl) {
         syncWithDrive({ pull: true });
