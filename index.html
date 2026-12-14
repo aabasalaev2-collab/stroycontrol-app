@@ -104,8 +104,87 @@
     .stat-num { font-size: 20px; font-weight: 700; }
     .stat-lbl { font-size: 11px; color: var(--muted); }
     label { font-size: 12px; font-weight: 600; color: var(--muted); }
-    .photo-preview { max-width: 100%; max-height: 180px; border-radius: 8px; margin-top: 6px; object-fit: cover; }
-    .photo-link { font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 600; display: inline-block; margin-top: 4px; }
+
+    /* Галерея нескольких фото */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .photo-thumb-wrap {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      aspect-ratio: 1 / 1;
+    }
+    .photo-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      cursor: pointer;
+    }
+    .photo-remove-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 14px;
+      line-height: 20px;
+      text-align: center;
+      padding: 0;
+    }
+    .photo-upload-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .photo-upload-btn {
+      flex: 1;
+      min-width: 130px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px dashed var(--primary);
+      background: #eff6ff;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .photo-link {
+      font-size: 12px;
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+      display: inline-block;
+      margin-right: 10px;
+      margin-top: 4px;
+    }
+    .edit-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
     .subtabs { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; }
     .subtabs button { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; font-size: 12px; white-space: nowrap; }
     .subtabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -157,6 +236,26 @@
     .modal-title { font-weight: 700; font-size: 15px; }
     .modal-text { font-size: 13px; color: var(--muted); line-height: 1.4; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+    /* Лайтбокс для просмотра фото */
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 70;
+      gap: 12px;
+    }
+    .lightbox-img {
+      max-width: 100%;
+      max-height: 82vh;
+      border-radius: 10px;
+      object-fit: contain;
+    }
     @media (max-width: 430px) { .role-controls { flex-direction: column; align-items: stretch; } header { align-items: flex-start; } }
   </style>
 </head>
@@ -199,10 +298,14 @@
       <div id="defectsContainer"></div>
     </section>
 
-    <!-- TAB 2: ФИКСАЦИЯ -->
+    <!-- TAB 2: ФИКСАЦИЯ / РЕДАКТИРОВАНИЕ -->
     <section id="tab-add" class="hidden">
       <div class="card col">
-        <h3>Новое замечание</h3>
+        <h3 id="formTitle">Новое замечание</h3>
+        <div id="editModeBanner" class="edit-banner hidden">
+          <span>Режим редактирования замечания</span>
+          <button type="button" id="btnCancelEdit" class="btn-outline btn-sm">Отмена</button>
+        </div>
         <div class="grid-2">
           <div class="col">
             <label for="addFloor">Этаж</label>
@@ -244,6 +347,15 @@
           <label for="addEngineer">Инженер СК (автор)</label>
           <select id="addEngineer"></select>
         </div>
+        <div id="editStatusRow" class="col hidden">
+          <label for="addStatus">Статус замечания</label>
+          <select id="addStatus">
+            <option value="Открыто">Открыто</option>
+            <option value="В работе">В работе</option>
+            <option value="На проверке">На проверке</option>
+            <option value="Устранено">Устранено</option>
+          </select>
+        </div>
         <div class="col">
           <label for="addTemplate">Типовое замечание</label>
           <select id="addTemplate"></select>
@@ -256,11 +368,22 @@
           <input type="checkbox" id="saveAsTemplate" /> Сохранить текст в список типовых замечаний
         </label>
         <div class="col">
-          <label for="addPhoto">Фотофиксация «До»</label>
-          <input type="file" id="addPhoto" accept="image/*" capture="environment" />
-          <img id="addPhotoPreview" class="photo-preview hidden" alt="Предпросмотр фото" />
+          <div class="row space-between">
+            <label>Фотофиксация (до 10 фото)</label>
+            <span id="photoCounter" class="sub">0 / 10</span>
+          </div>
+          <div class="photo-upload-actions">
+            <label for="addPhotoCamera" class="photo-upload-btn">📷 Сделать фото</label>
+            <label for="addPhotoGallery" class="photo-upload-btn">🖼 Из галереи (несколько)</label>
+          </div>
+          <input type="file" id="addPhotoCamera" accept="image/*" capture="environment" class="hidden" />
+          <input type="file" id="addPhotoGallery" accept="image/*" multiple class="hidden" />
+          <div id="draftPhotosGrid" class="photo-grid hidden"></div>
         </div>
-        <button type="button" id="btnCreateDefect" class="btn-primary">Сохранить замечание</button>
+        <div class="row">
+          <button type="button" id="btnCreateDefect" class="btn-primary" style="flex:1">Сохранить замечание</button>
+          <button type="button" id="btnCancelEditBottom" class="btn-outline hidden">Отмена</button>
+        </div>
       </div>
     </section>
 
@@ -372,7 +495,7 @@
     <button type="button" data-tab="admin">⚙️<span>Управление</span></button>
   </nav>
 
-  <!-- Модальное окно (замена нативных prompt/confirm для Telegram Mobile WebView) -->
+  <!-- Модальное окно -->
   <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
       <div id="modalTitle" class="modal-title"></div>
@@ -386,6 +509,12 @@
     </div>
   </div>
 
+  <!-- Лайтбокс просмотра фото -->
+  <div id="lightboxBackdrop" class="lightbox-backdrop hidden" role="dialog" aria-modal="true">
+    <img id="lightboxImg" class="lightbox-img" alt="Просмотр фото" />
+    <button type="button" id="btnCloseLightbox" class="btn-primary btn-sm">Закрыть</button>
+  </div>
+
   <div id="toast" class="toast hidden" role="status"></div>
 
   <script>
@@ -394,18 +523,22 @@
       window.Telegram.WebApp.expand();
     }
 
-    const STORAGE_KEY = 'stroycontrol_state_v4';
-    const LEGACY_KEYS = ['stroycontrol_state_v3', 'stroycontrol_state_v2'];
+    const STORAGE_KEY = 'stroycontrol_state_v5';
+    const LEGACY_KEYS = ['stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
     const PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
     const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
     const SYNC_PENDING_KEY = 'stroycontrol_sync_pending';
     const DB_NAME = 'stroycontrol_photos';
     const DB_STORE = 'photos';
+    const MAX_PHOTOS_PER_DEFECT = 10;
     const SCRIPT_URL_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[a-zA-Z0-9_-]+\/exec$/;
 
     let currentTab = 'list';
     let filterRoomName = '';
-    let currentPhotoData = '';
+    let editingDefectId = null;
+    // Элемент массива draftPhotos: { key: string|null, dataUrl: string }
+    let draftPhotos = [];
+    let removedPhotoKeys = [];
     let syncTimer = null;
     let syncInProgress = false;
     let syncAgain = false;
@@ -454,8 +587,8 @@
         engineer: 'Басалаев А.А.',
         desc: 'Не закреплён датчик АПС на потолке',
         status: 'Открыто',
-        photo: false,
-        photoUrl: ''
+        photoIds: [],
+        photoUrls: []
       }]
     };
 
@@ -486,6 +619,12 @@
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function openLightbox(src) {
+      if (!src) return;
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightboxBackdrop').classList.remove('hidden');
     }
 
     function openModal({ title, text = '', inputValue = null, textareaValue = null, okText = 'OK', cancelText = 'Отмена', hideCancel = false }) {
@@ -538,6 +677,19 @@
       });
     }
 
+    function normalizeDefect(d) {
+      const photoIds = validArray(d.photoIds).map(String).filter(Boolean);
+      const photoUrls = validArray(d.photoUrls).map(String).filter(Boolean);
+      if (!photoUrls.length && typeof d.photoUrl === 'string' && d.photoUrl.trim()) {
+        d.photoUrl.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).forEach(u => photoUrls.push(u));
+      }
+      return {
+        ...d,
+        photoIds,
+        photoUrls
+      };
+    }
+
     function loadState() {
       try {
         let saved = safeStorageGet(STORAGE_KEY);
@@ -559,10 +711,7 @@
           engineers: validArray(parsed.engineers),
           managers: validArray(parsed.managers),
           templates: validArray(parsed.templates),
-          defects: validArray(parsed.defects).map(d => ({
-            photoUrl: '',
-            ...d
-          })),
+          defects: validArray(parsed.defects).map(normalizeDefect),
           drive: { ...DEFAULT_STATE.drive, ...(parsed.drive || {}) }
         };
       } catch (error) {
@@ -589,23 +738,34 @@
         request.onerror = () => reject(request.error);
       });
     }
-    async function putPhoto(id, data) {
+    async function putPhoto(key, data) {
       const db = await openPhotoDB();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(DB_STORE, 'readwrite');
-        tx.objectStore(DB_STORE).put(data, String(id));
+        tx.objectStore(DB_STORE).put(data, String(key));
         tx.oncomplete = () => { db.close(); resolve(); };
         tx.onerror = () => { db.close(); reject(tx.error); };
       });
     }
-    async function getPhoto(id) {
+    async function getPhoto(key) {
       const db = await openPhotoDB();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(DB_STORE, 'readonly');
-        const request = tx.objectStore(DB_STORE).get(String(id));
+        const request = tx.objectStore(DB_STORE).get(String(key));
         request.onsuccess = () => { db.close(); resolve(request.result || ''); };
         request.onerror = () => { db.close(); reject(request.error); };
       });
+    }
+    async function deletePhoto(key) {
+      try {
+        const db = await openPhotoDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).delete(String(key));
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        });
+      } catch {}
     }
     function deletePhotoDB() {
       return new Promise(resolve => {
@@ -619,16 +779,27 @@
     async function migrateLegacyPhotos() {
       let changed = false;
       for (const defect of state.defects) {
+        if (!Array.isArray(defect.photoIds)) defect.photoIds = [];
+        if (!Array.isArray(defect.photoUrls)) defect.photoUrls = [];
+
         if (typeof defect.photo === 'string' && defect.photo.startsWith('data:image/')) {
           try {
-            await putPhoto(defect.id, defect.photo);
-            defect.photo = true;
+            const key = String(defect.id);
+            await putPhoto(key, defect.photo);
+            if (!defect.photoIds.includes(key)) defect.photoIds.push(key);
+            delete defect.photo;
             changed = true;
           } catch (error) {
             console.error('Не удалось перенести фотографию', error);
           }
-        } else {
-          defect.photo = defect.photo === true || defect.photo === 'indexeddb';
+        } else if (defect.photo === true || defect.photo === 'indexeddb') {
+          const key = String(defect.id);
+          if (!defect.photoIds.includes(key)) defect.photoIds.push(key);
+          delete defect.photo;
+          changed = true;
+        } else if ('photo' in defect) {
+          delete defect.photo;
+          changed = true;
         }
       }
       if (changed) saveLocal();
@@ -737,6 +908,11 @@
           changed = true;
         }
 
+        const remoteUrls = validArray(r.photoUrls).map(String).filter(Boolean);
+        if (!remoteUrls.length && typeof r.photoUrl === 'string' && r.photoUrl.trim()) {
+          r.photoUrl.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).forEach(u => remoteUrls.push(u));
+        }
+
         const existing = localMap.get(key);
         if (!existing) {
           state.defects.unshift({
@@ -751,13 +927,13 @@
             engineer: String(r.engineer || ''),
             desc: String(r.desc || ''),
             status: String(r.status || 'Открыто'),
-            photo: false,
-            photoUrl: String(r.photoUrl || '')
+            photoIds: [],
+            photoUrls: remoteUrls
           });
           changed = true;
         } else if (!pendingSet.has(key)) {
-          if (r.photoUrl && existing.photoUrl !== r.photoUrl) {
-            existing.photoUrl = String(r.photoUrl);
+          if (remoteUrls.length && JSON.stringify(existing.photoUrls) !== JSON.stringify(remoteUrls)) {
+            existing.photoUrls = remoteUrls;
             changed = true;
           }
           if (r.status && existing.status !== r.status) {
@@ -803,7 +979,6 @@
       syncInProgress = true;
       setSyncStatus('Синхронизация…');
       try {
-        // 1. Сначала отправляем каждое несинхронизированное замечание (совместимо с базовым Code.gs)
         const pendingIds = getPendingDefectIds();
         for (const id of pendingIds) {
           const defect = state.defects.find(d => String(d.id) === String(id));
@@ -811,9 +986,12 @@
             removePendingDefectId(id);
             continue;
           }
-          let photoData = '';
-          if (defect.photo) {
-            try { photoData = await getPhoto(defect.id); } catch {}
+          const photosData = [];
+          for (const pKey of validArray(defect.photoIds)) {
+            try {
+              const data = await getPhoto(pKey);
+              if (data) photosData.push(data);
+            } catch {}
           }
           const res = await postToScript({
             action: 'createDefect',
@@ -828,22 +1006,24 @@
             engineer: defect.engineer,
             desc: defect.desc,
             status: defect.status,
-            photo: photoData
+            photo: photosData[0] || '',
+            photos: photosData
           });
-          if (res && res.photoUrl) {
-            defect.photoUrl = String(res.photoUrl);
-            saveLocal();
+          if (res) {
+            const urls = validArray(res.photoUrls).map(String).filter(Boolean);
+            if (!urls.length && res.photoUrl) urls.push(String(res.photoUrl));
+            if (urls.length) {
+              defect.photoUrls = [...new Set([...validArray(defect.photoUrls), ...urls])];
+              saveLocal();
+            }
           }
-          // Сразу удаляем из очереди после успешной отправки — дубликаты исключены
           removePendingDefectId(id);
         }
 
-        // 2. Если сервер поддерживает расширенную синхронизацию состояния, отправляем справочники и статусы
         if (serverSupportsStateSync) {
           await postToScript({ action: 'saveState', state: state, sentAt: new Date().toISOString() });
         }
 
-        // 3. Подтягиваем актуальные замечания из Google Таблицы (двусторонняя синхронизация)
         let remoteCount = null;
         if (pull) {
           remoteCount = await pullFromDrive();
@@ -872,6 +1052,124 @@
         : state.defects;
     }
 
+    function renderDraftPhotos() {
+      const grid = document.getElementById('draftPhotosGrid');
+      const counter = document.getElementById('photoCounter');
+      counter.textContent = draftPhotos.length + ' / ' + MAX_PHOTOS_PER_DEFECT;
+      if (!draftPhotos.length) {
+        grid.innerHTML = '';
+        grid.classList.add('hidden');
+        return;
+      }
+      grid.classList.remove('hidden');
+      grid.innerHTML = draftPhotos.map((p, idx) =>
+        '<div class="photo-thumb-wrap">' +
+          '<img src="' + escapeHTML(p.dataUrl) + '" class="photo-thumb" data-action="preview-draft" data-idx="' + idx + '" alt="Фото ' + (idx + 1) + '" />' +
+          '<button type="button" class="photo-remove-btn" data-action="remove-draft-photo" data-idx="' + idx + '" aria-label="Удалить фото">×</button>' +
+        '</div>'
+      ).join('');
+    }
+
+    function resetDefectForm() {
+      editingDefectId = null;
+      draftPhotos = [];
+      removedPhotoKeys = [];
+      document.getElementById('formTitle').textContent = 'Новое замечание';
+      document.getElementById('editModeBanner').classList.add('hidden');
+      document.getElementById('editStatusRow').classList.add('hidden');
+      document.getElementById('btnCreateDefect').textContent = 'Сохранить замечание';
+      document.getElementById('btnCancelEditBottom').classList.add('hidden');
+      document.getElementById('addDesc').value = '';
+      document.getElementById('addDueDate').value = '';
+      document.getElementById('addTemplate').value = '';
+      document.getElementById('saveAsTemplate').checked = false;
+      document.getElementById('addPhotoCamera').value = '';
+      document.getElementById('addPhotoGallery').value = '';
+      renderDraftPhotos();
+    }
+
+    function ensureSelectValue(selectEl, value) {
+      if (!value) return;
+      const exists = Array.from(selectEl.options).some(o => o.value === value);
+      if (!exists) {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = value;
+        selectEl.appendChild(opt);
+      }
+      selectEl.value = value;
+    }
+
+    async function startEditDefect(id) {
+      if (state.role !== 'sk') return;
+      const d = state.defects.find(x => String(x.id) === String(id));
+      if (!d) return;
+
+      editingDefectId = d.id;
+      removedPhotoKeys = [];
+      draftPhotos = [];
+
+      currentTab = 'add';
+      syncTabDOM();
+      populateSelects();
+
+      document.getElementById('formTitle').textContent = 'Редактирование замечания';
+      document.getElementById('editModeBanner').classList.remove('hidden');
+      document.getElementById('editStatusRow').classList.remove('hidden');
+      document.getElementById('btnCreateDefect').textContent = 'Сохранить изменения';
+      document.getElementById('btnCancelEditBottom').classList.remove('hidden');
+
+      ensureSelectValue(document.getElementById('addFloor'), d.floor);
+      populateAddRooms();
+      ensureSelectValue(document.getElementById('addRoom'), d.room);
+      ensureSelectValue(document.getElementById('addSystem'), d.system);
+      document.getElementById('addDueDate').value = d.dueDate || '';
+      ensureSelectValue(document.getElementById('addContractor'), d.contractor);
+      populateAddReps();
+      ensureSelectValue(document.getElementById('addRep'), d.rep);
+      ensureSelectValue(document.getElementById('addEngineer'), d.engineer);
+      ensureSelectValue(document.getElementById('addStatus'), d.status);
+      document.getElementById('addTemplate').value = '';
+      document.getElementById('addDesc').value = d.desc || '';
+      document.getElementById('saveAsTemplate').checked = false;
+
+      for (const pKey of validArray(d.photoIds)) {
+        try {
+          const dataUrl = await getPhoto(pKey);
+          if (dataUrl && dataUrl.startsWith('data:image/')) {
+            draftPhotos.push({ key: pKey, dataUrl });
+          }
+        } catch {}
+      }
+      renderDraftPhotos();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteDefect(id) {
+      if (state.role !== 'sk') return;
+      const idx = state.defects.findIndex(x => String(x.id) === String(id));
+      if (idx === -1) return;
+      const d = state.defects[idx];
+      const ok = await openModal({
+        title: 'Удаление замечания',
+        text: 'Удалить замечание («' + d.floor + ' • ' + d.room + '»: ' + d.desc.slice(0, 80) + ') вместе с прикреплёнными фото?',
+        okText: 'Удалить'
+      });
+      if (!ok) return;
+
+      for (const pKey of validArray(d.photoIds)) {
+        await deletePhoto(pKey);
+      }
+      state.defects.splice(idx, 1);
+      removePendingDefectId(d.id);
+      if (String(editingDefectId) === String(d.id)) {
+        resetDefectForm();
+      }
+      saveData({ sync: serverSupportsStateSync });
+      renderAll();
+      showToast('Замечание удалено');
+    }
+
     function syncTabDOM() {
       if (state.role !== 'sk' && (currentTab === 'add' || currentTab === 'admin')) {
         currentTab = 'list';
@@ -894,10 +1192,16 @@
       }
       document.querySelector('[data-tab="add"]').classList.toggle('hidden', !isSK);
       document.querySelector('[data-tab="admin"]').classList.toggle('hidden', !isSK);
+      if (!isSK && editingDefectId !== null) {
+        resetDefectForm();
+      }
       syncTabDOM();
     }
 
-    function switchTab(tab) {
+    function switchTab(tab, { resetEdit = false } = {}) {
+      if (resetEdit && editingDefectId !== null) {
+        resetDefectForm();
+      }
       currentTab = (state.role !== 'sk' && (tab === 'add' || tab === 'admin')) ? 'list' : tab;
       syncTabDOM();
       renderAll();
@@ -974,61 +1278,110 @@
     function populateAddRooms() {
       const floor = state.floors.find(f => f.name === document.getElementById('addFloor').value);
       const sel = document.getElementById('addRoom');
+      const prev = sel.value;
       sel.innerHTML = floor && floor.rooms.length
         ? floor.rooms.map(r => optionHTML(r)).join('')
         : optionHTML('Без помещения');
+      if (prev && floor && floor.rooms.includes(prev)) sel.value = prev;
     }
 
     function populateAddReps() {
       const cName = document.getElementById('addContractor').value;
       const reps = state.reps.filter(r => r.contractor === cName);
-      document.getElementById('addRep').innerHTML = reps.length
+      const sel = document.getElementById('addRep');
+      const prev = sel.value;
+      sel.innerHTML = reps.length
         ? reps.map(r => optionHTML(r.name)).join('')
         : optionHTML('Не назначен');
+      if (prev && reps.some(r => r.name === prev)) sel.value = prev;
     }
 
-    async function createDefect() {
+    async function saveDefectForm() {
       const desc = document.getElementById('addDesc').value.trim();
       if (!desc) return showToast('Введите описание замечания');
       if (!state.floors.length || !state.contractors.length || !state.engineers.length) {
         return showToast('Сначала заполните этажи, подрядчиков и инженеров');
       }
+
       const button = document.getElementById('btnCreateDefect');
       button.disabled = true;
-      const id = Date.now();
+
       try {
-        if (currentPhotoData) await putPhoto(id, currentPhotoData);
         if (document.getElementById('saveAsTemplate').checked && !state.templates.includes(desc)) {
           state.templates.push(desc);
         }
-        state.defects.unshift({
-          id,
-          date: localISO(),
-          dueDate: document.getElementById('addDueDate').value || '',
-          floor: document.getElementById('addFloor').value,
-          room: document.getElementById('addRoom').value,
-          system: document.getElementById('addSystem').value,
-          contractor: document.getElementById('addContractor').value,
-          rep: document.getElementById('addRep').value,
-          engineer: document.getElementById('addEngineer').value,
-          desc,
-          status: 'Открыто',
-          photo: Boolean(currentPhotoData),
-          photoUrl: ''
-        });
-        if (!saveLocal()) return;
-        addPendingDefectId(id);
-        if (state.drive.scriptUrl) queueDriveSync();
 
-        document.getElementById('addDesc').value = '';
-        document.getElementById('addPhoto').value = '';
-        document.getElementById('addPhotoPreview').classList.add('hidden');
-        document.getElementById('saveAsTemplate').checked = false;
-        currentPhotoData = '';
-        showToast('Замечание сохранено');
+        const isEdit = editingDefectId !== null;
+        const targetId = isEdit ? editingDefectId : Date.now();
+        const finalPhotoIds = [];
+
+        // Сохраняем новые фото в IndexedDB, существующие оставляем с прежними ключами
+        for (let i = 0; i < draftPhotos.length; i++) {
+          const item = draftPhotos[i];
+          if (item.key) {
+            finalPhotoIds.push(item.key);
+          } else {
+            const newKey = targetId + '_' + Date.now() + '_' + i;
+            await putPhoto(newKey, item.dataUrl);
+            finalPhotoIds.push(newKey);
+          }
+        }
+
+        // Удаляем из IndexedDB фото, снятые пользователем при редактировании
+        for (const oldKey of removedPhotoKeys) {
+          if (!finalPhotoIds.includes(oldKey)) {
+            await deletePhoto(oldKey);
+          }
+        }
+
+        if (isEdit) {
+          const existing = state.defects.find(x => String(x.id) === String(targetId));
+          if (!existing) {
+            resetDefectForm();
+            showToast('Замечание не найдено');
+            return;
+          }
+          existing.floor = document.getElementById('addFloor').value;
+          existing.room = document.getElementById('addRoom').value;
+          existing.system = document.getElementById('addSystem').value;
+          existing.dueDate = document.getElementById('addDueDate').value || '';
+          existing.contractor = document.getElementById('addContractor').value;
+          existing.rep = document.getElementById('addRep').value;
+          existing.engineer = document.getElementById('addEngineer').value;
+          existing.status = document.getElementById('addStatus').value;
+          existing.desc = desc;
+          existing.photoIds = finalPhotoIds;
+          existing.updatedAt = new Date().toISOString();
+
+          if (!saveLocal()) return;
+          if (serverSupportsStateSync) queueDriveSync();
+          showToast('Замечание обновлено');
+        } else {
+          state.defects.unshift({
+            id: targetId,
+            date: localISO(),
+            dueDate: document.getElementById('addDueDate').value || '',
+            floor: document.getElementById('addFloor').value,
+            room: document.getElementById('addRoom').value,
+            system: document.getElementById('addSystem').value,
+            contractor: document.getElementById('addContractor').value,
+            rep: document.getElementById('addRep').value,
+            engineer: document.getElementById('addEngineer').value,
+            desc,
+            status: 'Открыто',
+            photoIds: finalPhotoIds,
+            photoUrls: []
+          });
+          if (!saveLocal()) return;
+          addPendingDefectId(targetId);
+          if (state.drive.scriptUrl) queueDriveSync();
+          showToast('Замечание сохранено');
+        }
+
+        resetDefectForm();
         switchTab('list');
       } catch (error) {
-        console.error('Не удалось создать замечание', error);
+        console.error('Не удалось сохранить замечание', error);
         showToast('Ошибка сохранения: ' + error.message);
       } finally {
         button.disabled = false;
@@ -1075,34 +1428,54 @@
         if (state.role === 'contractor' && d.contractor === state.activeContractor && d.status !== 'Устранено') {
           actions += '<button type="button" class="btn-primary btn-sm" data-action="status" data-id="' + idStr + '" data-status="На проверке">Отправить на проверку</button>';
         }
-        if (state.role === 'sk' && d.status !== 'Устранено') {
-          actions += '<button type="button" class="btn-ok btn-sm" data-action="status" data-id="' + idStr + '" data-status="Устранено">Принять (Устранено)</button>';
+        if (state.role === 'sk') {
+          if (d.status !== 'Устранено') {
+            actions += '<button type="button" class="btn-ok btn-sm" data-action="status" data-id="' + idStr + '" data-status="Устранено">Принять</button>';
+          }
+          if (d.status === 'На проверке') {
+            actions += '<button type="button" class="btn-danger btn-sm" data-action="status" data-id="' + idStr + '" data-status="В работе">На доработку</button>';
+          }
+          actions += '<button type="button" class="btn-outline btn-sm" data-action="edit-defect" data-id="' + idStr + '">✏️ Редактировать</button>';
+          actions += '<button type="button" class="btn-danger btn-sm" data-action="delete-defect" data-id="' + idStr + '">🗑 Удалить</button>';
         }
-        if (state.role === 'sk' && d.status === 'На проверке') {
-          actions += '<button type="button" class="btn-danger btn-sm" data-action="status" data-id="' + idStr + '" data-status="В работе">На доработку</button>';
-        }
+
         const isPending = state.drive.scriptUrl && pendingSet.has(String(d.id));
         const syncBadge = isPending ? '<span class="unsynced-dot" title="Ожидает отправки на Диск"></span>' : '';
-        const photoLink = d.photoUrl && /^https:\/\//.test(d.photoUrl)
-          ? '<a class="photo-link" href="' + escapeHTML(d.photoUrl) + '" target="_blank" rel="noopener noreferrer">🖼 Открыть фото на Google Диске</a>'
+
+        const pIds = validArray(d.photoIds);
+        const photosGridHtml = pIds.length
+          ? '<div class="photo-grid">' + pIds.map((pKey, idx) =>
+              '<div class="photo-thumb-wrap hidden" data-photo-wrap="' + escapeHTML(pKey) + '">' +
+                '<img data-photo-key="' + escapeHTML(pKey) + '" data-action="open-lightbox" class="photo-thumb" alt="Фото ' + (idx + 1) + '" />' +
+              '</div>'
+            ).join('') + '</div>'
           : '';
+
+        const pUrls = validArray(d.photoUrls).filter(u => /^https:\/\//.test(u));
+        const linksHtml = pUrls.length
+          ? '<div class="row">' + pUrls.map((u, idx) =>
+              '<a class="photo-link" href="' + escapeHTML(u) + '" target="_blank" rel="noopener noreferrer">🖼 Фото ' + (idx + 1) + ' на Диске</a>'
+            ).join('') + '</div>'
+          : '';
+
         return '<div class="card col">' +
           '<div class="row space-between"><strong>' + syncBadge + escapeHTML(d.floor) + ' • ' + escapeHTML(d.room) + '</strong><span class="badge ' + statusClass(d.status) + '">' + escapeHTML(d.status) + '</span></div>' +
           '<div>' + escapeHTML(d.desc) + '</div>' +
           '<div class="sub">' + escapeHTML(d.system) + ' | ' + escapeHTML(d.contractor) + ' (' + escapeHTML(d.rep) + ') | СК: ' + escapeHTML(d.engineer) + '</div>' +
-          '<div class="sub">Создано: ' + escapeHTML(d.date) + (d.dueDate ? ' • Срок: ' + escapeHTML(d.dueDate) : '') + '</div>' +
-          (d.photo ? '<img data-photo-id="' + idStr + '" class="photo-preview hidden" alt="Фотофиксация" />' : '') +
-          photoLink +
+          '<div class="sub">Создано: ' + escapeHTML(d.date) + (d.dueDate ? ' • Срок: ' + escapeHTML(d.dueDate) : '') + (pIds.length ? ' • Фото: ' + pIds.length : '') + '</div>' +
+          photosGridHtml +
+          linksHtml +
           (actions ? '<div class="row" style="margin-top:4px;">' + actions + '</div>' : '') +
         '</div>';
       }).join('');
 
-      box.querySelectorAll('img[data-photo-id]').forEach(async img => {
+      box.querySelectorAll('img[data-photo-key]').forEach(async img => {
         try {
-          const data = await getPhoto(img.dataset.photoId);
+          const data = await getPhoto(img.dataset.photoKey);
           if (data && data.startsWith('data:image/')) {
             img.src = data;
-            img.classList.remove('hidden');
+            const wrap = img.closest('.photo-thumb-wrap');
+            if (wrap) wrap.classList.remove('hidden');
           }
         } catch (error) {
           console.error('Не удалось показать фотографию', error);
@@ -1255,8 +1628,8 @@
       });
     }
     async function preparePhoto(file) {
-      if (!file.type.startsWith('image/')) throw new Error('Выберите изображение');
-      if (file.size > 15 * 1024 * 1024) throw new Error('Размер фотографии не должен превышать 15 МБ');
+      if (!file.type.startsWith('image/')) throw new Error('Файл не является изображением');
+      if (file.size > 15 * 1024 * 1024) throw new Error('Размер фото превышает 15 МБ');
       const source = await readFileAsDataURL(file);
       const img = await loadImage(source);
       const maxSide = 1600;
@@ -1266,6 +1639,31 @@
       canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       return canvas.toDataURL('image/jpeg', 0.82);
+    }
+
+    async function handleFilesSelected(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      let added = 0;
+      let skipped = 0;
+      for (const file of files) {
+        if (draftPhotos.length >= MAX_PHOTOS_PER_DEFECT) {
+          showToast('Достигнут лимит: не более ' + MAX_PHOTOS_PER_DEFECT + ' фото на замечание');
+          break;
+        }
+        try {
+          const dataUrl = await preparePhoto(file);
+          draftPhotos.push({ key: null, dataUrl });
+          added++;
+        } catch (err) {
+          skipped++;
+        }
+      }
+      renderDraftPhotos();
+      if (added && skipped) showToast('Добавлено фото: ' + added + ', пропущено: ' + skipped);
+      else if (added) showToast('Добавлено фото: ' + added);
+      else if (skipped) showToast('Не удалось обработать выбранные файлы');
     }
 
     function commitDriveInputs({ showFeedback = false } = {}) {
@@ -1314,34 +1712,70 @@
     document.getElementById('addTemplate').addEventListener('change', function() {
       if (this.value) document.getElementById('addDesc').value = this.value;
     });
-    document.getElementById('addPhoto').addEventListener('change', async function() {
-      const file = this.files[0];
-      if (!file) return;
-      try {
-        currentPhotoData = await preparePhoto(file);
-        const img = document.getElementById('addPhotoPreview');
-        img.src = currentPhotoData;
-        img.classList.remove('hidden');
-      } catch (error) {
-        this.value = '';
-        currentPhotoData = '';
-        showToast(error.message);
+
+    document.getElementById('addPhotoCamera').addEventListener('change', async function() {
+      await handleFilesSelected(this.files);
+      this.value = '';
+    });
+    document.getElementById('addPhotoGallery').addEventListener('change', async function() {
+      await handleFilesSelected(this.files);
+      this.value = '';
+    });
+
+    document.getElementById('draftPhotosGrid').addEventListener('click', e => {
+      const rmBtn = e.target.closest('button[data-action="remove-draft-photo"]');
+      if (rmBtn) {
+        const idx = Number(rmBtn.dataset.idx);
+        const removed = draftPhotos.splice(idx, 1)[0];
+        if (removed && removed.key) removedPhotoKeys.push(removed.key);
+        renderDraftPhotos();
+        return;
+      }
+      const img = e.target.closest('img[data-action="preview-draft"]');
+      if (img) openLightbox(img.src);
+    });
+
+    document.getElementById('btnCreateDefect').addEventListener('click', saveDefectForm);
+    document.getElementById('btnCancelEdit').addEventListener('click', () => {
+      resetDefectForm();
+      switchTab('list');
+    });
+    document.getElementById('btnCancelEditBottom').addEventListener('click', () => {
+      resetDefectForm();
+      switchTab('list');
+    });
+
+    document.getElementById('btnCloseLightbox').addEventListener('click', () => {
+      document.getElementById('lightboxBackdrop').classList.add('hidden');
+      document.getElementById('lightboxImg').src = '';
+    });
+    document.getElementById('lightboxBackdrop').addEventListener('click', e => {
+      if (e.target.id === 'lightboxBackdrop') {
+        document.getElementById('lightboxBackdrop').classList.add('hidden');
+        document.getElementById('lightboxImg').src = '';
       }
     });
-    document.getElementById('btnCreateDefect').addEventListener('click', createDefect);
 
     document.querySelectorAll('#bottomNav button').forEach(btn => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab, { resetEdit: btn.dataset.tab === 'add' }));
     });
     document.querySelectorAll('#adminSubtabs button').forEach(btn => {
       btn.addEventListener('click', () => switchAdminSub(btn.dataset.sub));
     });
 
-    // Делегирование событий для динамических списков
+    // Делегирование событий для реестра
     document.getElementById('defectsContainer').addEventListener('click', e => {
-      const btn = e.target.closest('button[data-action="status"]');
+      const img = e.target.closest('img[data-action="open-lightbox"]');
+      if (img && img.src) {
+        openLightbox(img.src);
+        return;
+      }
+      const btn = e.target.closest('button[data-action]');
       if (!btn) return;
-      updateStatus(btn.dataset.id, btn.dataset.status);
+      const action = btn.dataset.action;
+      if (action === 'status') updateStatus(btn.dataset.id, btn.dataset.status);
+      else if (action === 'edit-defect') startEditDefect(btn.dataset.id);
+      else if (action === 'delete-defect') deleteDefect(btn.dataset.id);
     });
 
     document.getElementById('floorSummaryContainer').addEventListener('click', e => {
@@ -1436,12 +1870,14 @@
 
     document.getElementById('btnExportCSV').addEventListener('click', async function() {
       const rows = [['Дата', 'Этаж', 'Помещение', 'Система', 'Подрядчик', 'Ответственный', 'Инженер СК', 'Описание', 'Статус', 'Срок', 'Фото']];
-      visibleDefects().forEach(d => rows.push([d.date, d.floor, d.room, d.system, d.contractor, d.rep, d.engineer, d.desc, d.status, d.dueDate, d.photoUrl || '']));
+      visibleDefects().forEach(d => rows.push([
+        d.date, d.floor, d.room, d.system, d.contractor, d.rep, d.engineer, d.desc, d.status, d.dueDate,
+        validArray(d.photoUrls).join(', ')
+      ]));
       const cell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
       const csv = '\uFEFF' + rows.map(r => r.map(cell).join(';')).join('\r\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
 
-      // Попытка нативного «Поделиться» (удобно в мобильном Telegram/iOS/Android)
       if (navigator.share && navigator.canShare) {
         try {
           const file = new File([blob], 'reestr_zamechaniy.csv', { type: 'text/csv' });
@@ -1454,7 +1890,6 @@
         }
       }
 
-      // Обычное скачивание для десктопа/браузера + запасное окно копирования для WebView Telegram
       try {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
