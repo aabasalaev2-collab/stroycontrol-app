@@ -75,6 +75,9 @@
     .st-work { background: #fef3c7; color: #b45309; }
     .st-check { background: #dbeafe; color: #1d4ed8; }
     .st-done { background: #dcfce7; color: #15803d; }
+    .pr-high { background: #fee2e2; color: #b91c1c; }
+    .pr-mid { background: #fef3c7; color: #b45309; }
+    .pr-low { background: #e0f2fe; color: #0369a1; }
     .nav {
       position: fixed;
       bottom: 0;
@@ -289,7 +292,15 @@
             <option value="Устранено">Устранено</option>
           </select>
         </div>
-        <select id="filterContractor" aria-label="Фильтр по подрядчику"></select>
+        <div class="grid-2">
+          <select id="filterPriority" aria-label="Фильтр по приоритету">
+            <option value="">Все приоритеты</option>
+            <option value="Высокая">Высокий приоритет</option>
+            <option value="Средняя">Средний приоритет</option>
+            <option value="Низкая">Низкий приоритет</option>
+          </select>
+          <select id="filterContractor" aria-label="Фильтр по подрядчику"></select>
+        </div>
         <div id="activeRoomFilterRow" class="row space-between hidden">
           <span class="sub" id="activeRoomFilterLabel"></span>
           <button type="button" id="btnClearRoomFilter" class="btn-outline btn-sm">Сбросить помещение</button>
@@ -320,6 +331,14 @@
           <div class="col">
             <label for="addSystem">Система / Раздел</label>
             <select id="addSystem">
+              <option>Отделочные работы</option>
+              <option>Окна и двери</option>
+              <option>Плиточные работы</option>
+              <option>Потолочные работы</option>
+              <option>Общестроительные работы</option>
+              <option>Инженерные системы (ВК и ОВ)</option>
+              <option>Инженерные системы (ЭОМ)</option>
+              <option>Инженерные системы (СС)</option>
               <option>АР (Отделка)</option>
               <option>ОВиК</option>
               <option>ВК</option>
@@ -356,9 +375,26 @@
             <option value="Устранено">Устранено</option>
           </select>
         </div>
+        <div class="grid-2">
+          <div class="col">
+            <label for="addPriority">Приоритет / Критичность</label>
+            <select id="addPriority">
+              <option value="Высокая">🔴 Высокий (критично)</option>
+              <option value="Средняя" selected>🟡 Средний</option>
+              <option value="Низкая">🔵 Низкий</option>
+            </select>
+          </div>
+          <div class="col">
+            <label for="addTemplateSystemFilter">Раздел типовых</label>
+            <select id="addTemplateSystemFilter">
+              <option value="">Все разделы (26)</option>
+            </select>
+          </div>
+        </div>
         <div class="col">
-          <label for="addTemplate">Типовое замечание</label>
+          <label for="addTemplate">Типовое замечание из базы</label>
           <select id="addTemplate"></select>
+          <div id="addCriterionHint" class="sub hidden" style="background:#f8fafc;padding:6px 8px;border-radius:6px;border:1px solid var(--border);"></div>
         </div>
         <div class="col">
           <label for="addDesc">Описание замечания (можно ввести своё)</label>
@@ -409,6 +445,7 @@
     <section id="tab-admin" class="hidden">
       <div class="subtabs" id="adminSubtabs">
         <button type="button" class="active" data-sub="floors">Этажи и помещения</button>
+        <button type="button" data-sub="templates">Типовые замечания</button>
         <button type="button" data-sub="people">Участники</button>
         <button type="button" data-sub="drive">Google Диск</button>
       </div>
@@ -423,6 +460,34 @@
           </div>
         </div>
         <div id="floorsAdminList"></div>
+      </div>
+
+      <!-- Типовые замечания -->
+      <div id="admin-templates" class="col hidden">
+        <div class="card col">
+          <h4>Добавить типовое замечание в справочник</h4>
+          <div class="grid-2">
+            <select id="tplSystemInput">
+              <option>Отделочные работы</option>
+              <option>Окна и двери</option>
+              <option>Плиточные работы</option>
+              <option>Потолочные работы</option>
+              <option>Общестроительные работы</option>
+              <option>Инженерные системы (ВК и ОВ)</option>
+              <option>Инженерные системы (ЭОМ)</option>
+              <option>Инженерные системы (СС)</option>
+            </select>
+            <select id="tplPriorityInput">
+              <option value="Высокая">Высокий приоритет</option>
+              <option value="Средняя" selected>Средний приоритет</option>
+              <option value="Низкая">Низкий приоритет</option>
+            </select>
+          </div>
+          <input id="tplTextInput" placeholder="Формулировка типового замечания" />
+          <input id="tplCriterionInput" placeholder="Критерий закрытия (необязательно)" />
+          <button type="button" id="btnAddTemplateItem" class="btn-primary">Добавить в базу типовых</button>
+        </div>
+        <div id="templatesAdminList" class="col"></div>
       </div>
 
       <!-- Участники -->
@@ -543,8 +608,8 @@
       window.Telegram.WebApp.expand();
     }
 
-    const STORAGE_KEY = 'stroycontrol_state_v11';
-    const LEGACY_KEYS = ['stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+    const STORAGE_KEY = 'stroycontrol_state_v12';
+    const LEGACY_KEYS = ['stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
     const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
     const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
     const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -1025,10 +1090,189 @@
       managers: ['Руководитель проекта'],
       users: [],
       templates: [
-        'Не заделана проходка инженерных сетей',
-        'Повреждение покраски / отслоение покрытия',
-        'Не закреплён кабель-канал / лоток'
-      ],
+      {
+            "code": "З-01",
+            "system": "Окна и двери",
+            "text": "Отсутствуют накладки на петли окон",
+            "priority": "Низкая",
+            "criterion": "Декоративные накладки установлены на все петли оконных створок"
+      },
+      {
+            "code": "З-02",
+            "system": "Окна и двери",
+            "text": "Отсутствуют заглушки на подоконниках",
+            "priority": "Низкая",
+            "criterion": "Торцевые заглушки установлены с обеих сторон подоконников"
+      },
+      {
+            "code": "З-03",
+            "system": "Окна и двери",
+            "text": "Некачественное примыкание откосов к оконному блоку",
+            "priority": "Средняя",
+            "criterion": "Зазоры устранены, выполнена герметизация примыкания акриловым/силиконовым герметиком"
+      },
+      {
+            "code": "З-04",
+            "system": "Окна и двери",
+            "text": "Окна со стёклами испачканы раствором",
+            "priority": "Низкая",
+            "criterion": "Стеклопакеты и профили очищены от строительного раствора без царапин"
+      },
+      {
+            "code": "З-05",
+            "system": "Окна и двери",
+            "text": "Подоконники не защищены оргалитом (лежат металлические материалы и инструменты)",
+            "priority": "Средняя",
+            "criterion": "Материалы и инструменты убраны, подоконники защищены листовым оргалитом/плёнкой"
+      },
+      {
+            "code": "З-06",
+            "system": "Окна и двери",
+            "text": "Механические повреждения дверного блока (царапины)",
+            "priority": "Средняя",
+            "criterion": "Повреждения отреставрированы (локальный ремонт/подкраска) или блок заменён"
+      },
+      {
+            "code": "З-07",
+            "system": "Отделочные работы",
+            "text": "Следы строительных загрязнений на стенах",
+            "priority": "Низкая",
+            "criterion": "Загрязнения удалены, при необходимости выполнено локальное перекрашивание стен"
+      },
+      {
+            "code": "З-08",
+            "system": "Отделочные работы",
+            "text": "Следы строительных загрязнений на полах",
+            "priority": "Низкая",
+            "criterion": "Полы очищены от строительной пыли, раствора и пятен краски"
+      },
+      {
+            "code": "З-09",
+            "system": "Отделочные работы",
+            "text": "Дефекты отделки стен (перепады по рейке-правилу до 10 мм)",
+            "priority": "Высокая",
+            "criterion": "Плоскость стен выровнена в пределах допуска, перепады не превышают нормативных значений"
+      },
+      {
+            "code": "З-10",
+            "system": "Отделочные работы",
+            "text": "Не выполнена отделка оконных откосов",
+            "priority": "Средняя",
+            "criterion": "Откосы оштукатурены/смонтированы, зашпаклёваны и окрашены в соответствии с проектом"
+      },
+      {
+            "code": "З-11",
+            "system": "Отделочные работы",
+            "text": "Не обеспечено примыкание линолеума к стене",
+            "priority": "Средняя",
+            "criterion": "Полотно линолеума заведено под плинтус/приклеено плотно к стене без зазоров"
+      },
+      {
+            "code": "З-12",
+            "system": "Отделочные работы",
+            "text": "Не завершён монтаж рулонных штор",
+            "priority": "Низкая",
+            "criterion": "Рулонные шторы смонтированы, проверена работа подъёмного механизма"
+      },
+      {
+            "code": "З-13",
+            "system": "Отделочные работы",
+            "text": "Отделочные работы не закончены",
+            "priority": "Средняя",
+            "criterion": "Все этапы чистовой отделки помещения выполнены в полном объёме по проекту"
+      },
+      {
+            "code": "З-14",
+            "system": "Плиточные работы",
+            "text": "Напольная плитка: частично отсутствует затирка межплиточных швов, под плиткой имеются пустоты",
+            "priority": "Высокая",
+            "criterion": "Плитка с пустотами переложена на сплошной клеевой слой, швы заполнены затиркой равномерно"
+      },
+      {
+            "code": "З-15",
+            "system": "Плиточные работы",
+            "text": "Сколы на напольной плитке",
+            "priority": "Средняя",
+            "criterion": "Повреждённые плитки демонтированы и заменены на целые без перепадов по уровню"
+      },
+      {
+            "code": "З-16",
+            "system": "Плиточные работы",
+            "text": "Под настенной плиткой частично имеются пустоты, частично отсутствует затирка межплиточных швов",
+            "priority": "Высокая",
+            "criterion": "Участки с пустотами переложены, межплиточные швы полностью заполнены затиркой"
+      },
+      {
+            "code": "З-17",
+            "system": "Плиточные работы",
+            "text": "Работы по облицовке плинтуса из плитки на лестничных клетках ведутся по ошпаклёванной поверхности (нарушение технологии)",
+            "priority": "Высокая",
+            "criterion": "Шпаклёвка в зоне приклейки удалена до прочного основания, плинтус смонтирован с грунтовкой по технологии"
+      },
+      {
+            "code": "З-18",
+            "system": "Потолочные работы",
+            "text": "На частично смонтированных потолках нарушена геометрия (отсутствует соосность, имеются большие щели на швах)",
+            "priority": "Высокая",
+            "criterion": "Каркас и панели потолка выровнены по уровню и соосности, зазоры на стыках в пределах допуска"
+      },
+      {
+            "code": "З-19",
+            "system": "Общестроительные работы",
+            "text": "За потолочным пространством отсутствует герметизация проходок после прокладки инженерных коммуникаций (пену срезать, выполнить герметизацию и штукатурку)",
+            "priority": "Высокая",
+            "criterion": "Монтажная пена срезана, узлы прохода заделаны противопожарным/герметизирующим составом и оштукатурены"
+      },
+      {
+            "code": "З-20",
+            "system": "Общестроительные работы",
+            "text": "Наличие не срезанных шпилек кронштейнов",
+            "priority": "Средняя",
+            "criterion": "Выступающие резьбовые шпильки обрезаны заподлицо, торцы зачищены и защищены от коррозии"
+      },
+      {
+            "code": "З-21",
+            "system": "Общестроительные работы",
+            "text": "Наличие незадействованных креплений (клипс)",
+            "priority": "Низкая",
+            "criterion": "Неиспользуемые клипсы и крепёж демонтированы, отверстия зашпаклёваны"
+      },
+      {
+            "code": "З-22",
+            "system": "Общестроительные работы",
+            "text": "Не заделаны отверстия в стене между коридорами и помещениями",
+            "priority": "Высокая",
+            "criterion": "Технологические отверстия заделаны раствором/огнестойким составом в соответствии с проектом"
+      },
+      {
+            "code": "З-23",
+            "system": "Инженерные системы (СС)",
+            "text": "Не завершён монтаж оконечных устройств (СС)",
+            "priority": "Средняя",
+            "criterion": "Оконечные устройства слаботочных систем смонтированы, расключены и протестированы"
+      },
+      {
+            "code": "З-24",
+            "system": "Инженерные системы (ЭОМ)",
+            "text": "Не завершён монтаж оконечных устройств (ЭОМ)",
+            "priority": "Средняя",
+            "criterion": "Розетки, выключатели и светильники установлены, проверено напряжение и срабатывание УЗО"
+      },
+      {
+            "code": "З-25",
+            "system": "Инженерные системы (ВК и ОВ)",
+            "text": "Не завершён монтаж радиаторов",
+            "priority": "Высокая",
+            "criterion": "Радиаторы установлены по уровню, подключены к системе отопления, опрессованы без протечек"
+      },
+      {
+            "code": "З-26",
+            "system": "Инженерные системы (ВК и ОВ)",
+            "text": "Не завершён монтаж оконечных устройств (ВК)",
+            "priority": "Средняя",
+            "criterion": "Сантехнические приборы, смесители и запорная арматура установлены и проверены на герметичность"
+      }
+],
       drive: {
         main: 'https://drive.google.com/drive/folders/1GrM-yihaDAujNkZrWln5e1D7YgbHc-q3',
         photos: 'https://drive.google.com/drive/folders/1I3IpNYQneqQuTlTVyrUYOKCDuKZhb0ub',
@@ -1170,13 +1414,58 @@
       return tgName ? roleLabel + ' — ' + tgName : roleLabel;
     }
 
+    function normalizeTemplateItem(t, idx = 0) {
+      if (typeof t === 'string') {
+        return { code: 'З-' + String(idx + 1).padStart(2, '0'), system: 'Общестроительные работы', text: t, priority: 'Средняя', criterion: '' };
+      }
+      return {
+        code: String(t.code || ('З-' + String(idx + 1).padStart(2, '0'))),
+        system: String(t.system || 'Общестроительные работы'),
+        text: String(t.text || ''),
+        priority: String(t.priority || 'Средняя'),
+        criterion: String(t.criterion || '')
+      };
+    }
+
+    function mergeTemplates(baseList, savedList) {
+      const result = clone(baseList).map((t, i) => normalizeTemplateItem(t, i));
+      const seen = new Set(result.map(t => t.text.trim().toLowerCase()));
+      const legacyDemo = new Set([
+        'не заделана проходка инженерных сетей',
+        'повреждение покраски / отслоение покрытия',
+        'не закреплён кабель-канал / лоток'
+      ]);
+      validArray(savedList).forEach((item, idx) => {
+        const norm = normalizeTemplateItem(item, result.length + idx);
+        const key = norm.text.trim().toLowerCase();
+        if (!key || legacyDemo.has(key) || seen.has(key)) return;
+        seen.add(key);
+        result.push(norm);
+      });
+      return result;
+    }
+
+    function priorityLabel(pr) {
+      const p = String(pr || 'Средняя').trim();
+      if (p === 'Высокая') return 'Высокий приоритет';
+      if (p === 'Низкая') return 'Низкий приоритет';
+      return 'Средний приоритет';
+    }
+
+    function priorityClass(pr) {
+      const p = String(pr || 'Средняя').trim();
+      if (p === 'Высокая') return 'pr-high';
+      if (p === 'Низкая') return 'pr-low';
+      return 'pr-mid';
+    }
+
     function normalizeDefect(d) {
       const photoIds = validArray(d.photoIds).map(String).filter(Boolean);
       const photoUrls = validArray(d.photoUrls).map(String).filter(Boolean);
       if (!photoUrls.length && typeof d.photoUrl === 'string' && d.photoUrl.trim()) {
         d.photoUrl.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).forEach(u => photoUrls.push(u));
       }
-      return { synced: Boolean(d.synced), ...d, photoIds, photoUrls };
+      return { synced: Boolean(d.synced), priority: d.priority || 'Средняя', criterion: d.criterion || '', ...d, photoIds, photoUrls };
     }
 
     function mergeExplicationFloors(baseFloors, savedFloors) {
@@ -1226,7 +1515,7 @@
           engineers: validArray(parsed.engineers),
           managers: validArray(parsed.managers),
           users: validArray(parsed.users),
-          templates: validArray(parsed.templates),
+          templates: mergeTemplates(DEFAULT_STATE.templates, validArray(parsed.templates)),
           defects: validArray(parsed.defects).map(normalizeDefect),
           drive: { ...DEFAULT_STATE.drive, ...(parsed.drive || {}), scriptUrl: (parsed.drive && parsed.drive.scriptUrl && String(parsed.drive.scriptUrl).trim()) || DEFAULT_STATE.drive.scriptUrl }
         };
@@ -1800,6 +2089,8 @@
       document.getElementById('addDesc').value = '';
       document.getElementById('addDueDate').value = '';
       document.getElementById('addTemplate').value = '';
+      document.getElementById('addPriority').value = 'Средняя';
+      const critEl = document.getElementById('addCriterionHint'); if (critEl) critEl.classList.add('hidden');
       document.getElementById('saveAsTemplate').checked = false;
       document.getElementById('addPhotoCamera').value = '';
       document.getElementById('addPhotoGallery').value = '';
@@ -1847,7 +2138,10 @@
       ensureSelectValue(document.getElementById('addRep'), d.rep);
       ensureSelectValue(document.getElementById('addEngineer'), d.engineer);
       ensureSelectValue(document.getElementById('addStatus'), d.status);
+      ensureSelectValue(document.getElementById('addPriority'), d.priority || 'Средняя');
       document.getElementById('addTemplate').value = '';
+      document.getElementById('addPriority').value = 'Средняя';
+      const critEl = document.getElementById('addCriterionHint'); if (critEl) critEl.classList.add('hidden');
       document.getElementById('addDesc').value = d.desc || '';
       document.getElementById('saveAsTemplate').checked = false;
 
@@ -1951,7 +2245,7 @@
     }
 
     function switchAdminSub(sub) {
-      ['floors', 'people', 'drive'].forEach(s => {
+      ['floors', 'templates', 'people', 'drive'].forEach(s => {
         document.getElementById('admin-' + s).classList.toggle('hidden', s !== sub);
       });
       document.querySelectorAll('#adminSubtabs button').forEach(b => {
@@ -2010,7 +2304,14 @@
       addEng.innerHTML = state.engineers.map(e => optionHTML(e)).join('');
       if (prevEng && state.engineers.includes(prevEng)) addEng.value = prevEng;
 
-      document.getElementById('addTemplate').innerHTML = optionHTML('', '— Выбрать из типовых —') + state.templates.map(t => optionHTML(t)).join('');
+      const sysFilterEl = document.getElementById('addTemplateSystemFilter');
+      if (sysFilterEl) {
+        const prevSys = sysFilterEl.value;
+        const systems = [...new Set(state.templates.map(t => t.system).filter(Boolean))];
+        sysFilterEl.innerHTML = optionHTML('', 'Все разделы (' + state.templates.length + ')') + systems.map(s => optionHTML(s)).join('');
+        if (prevSys && systems.includes(prevSys)) sysFilterEl.value = prevSys;
+      }
+      populateTemplateDropdown();
 
       const repSel = document.getElementById('repContractorSelect');
       const prevRepSel = repSel.value;
@@ -2023,6 +2324,19 @@
         userContSel.innerHTML = optionHTML('', '— Без подрядчика (СК / Директор) —') + state.contractors.map(c => optionHTML(c)).join('');
         if (prevUserCont && state.contractors.includes(prevUserCont)) userContSel.value = prevUserCont;
       }
+    }
+
+    function populateTemplateDropdown() {
+      const sysFilter = document.getElementById('addTemplateSystemFilter') ? document.getElementById('addTemplateSystemFilter').value : '';
+      const filtered = state.templates
+        .map((t, idx) => ({ ...normalizeTemplateItem(t, idx), _idx: idx }))
+        .filter(t => !sysFilter || t.system === sysFilter);
+      const sel = document.getElementById('addTemplate');
+      sel.innerHTML = optionHTML('', '— Выбрать типовое замечание (' + filtered.length + ') —') +
+        filtered.map(t => {
+          const badge = t.priority === 'Высокая' ? '🔴' : (t.priority === 'Низкая' ? '🔵' : '🟡');
+          return '<option value="' + t._idx + '">' + escapeHTML(badge + ' [' + t.code + '] ' + t.text) + '</option>';
+        }).join('');
     }
 
     function populateAddRooms() {
@@ -2057,8 +2371,19 @@
       button.disabled = true;
 
       try {
-        if (document.getElementById('saveAsTemplate').checked && !state.templates.includes(desc)) {
-          state.templates.push(desc);
+        const selectedPriority = document.getElementById('addPriority').value || 'Средняя';
+        const selectedTplIdx = document.getElementById('addTemplate').value;
+        const selectedCriterion = (selectedTplIdx !== '' && state.templates[Number(selectedTplIdx)])
+          ? (state.templates[Number(selectedTplIdx)].criterion || '')
+          : '';
+        if (document.getElementById('saveAsTemplate').checked && !state.templates.some(t => t.text.toLowerCase() === desc.toLowerCase())) {
+          state.templates.push({
+            code: 'З-' + String(state.templates.length + 1).padStart(2, '0'),
+            system: document.getElementById('addSystem').value,
+            text: desc,
+            priority: selectedPriority,
+            criterion: selectedCriterion
+          });
         }
 
         const isEdit = editingDefectId !== null;
@@ -2100,6 +2425,8 @@
           existing.rep = document.getElementById('addRep').value;
           existing.engineer = document.getElementById('addEngineer').value;
           existing.status = document.getElementById('addStatus').value;
+          existing.priority = selectedPriority;
+          existing.criterion = selectedCriterion;
           existing.desc = desc;
           existing.photoIds = finalPhotoIds;
           existing.updatedAt = new Date().toISOString();
@@ -2132,6 +2459,8 @@
             rep: document.getElementById('addRep').value,
             engineer: document.getElementById('addEngineer').value,
             desc,
+            priority: selectedPriority,
+            criterion: selectedCriterion,
             status: 'Открыто',
             photoIds: finalPhotoIds,
             photoUrls: [],
@@ -2190,6 +2519,7 @@
     function renderList() {
       const fFloor = document.getElementById('filterFloor').value;
       const fStatus = document.getElementById('filterStatus').value;
+      const fPriority = document.getElementById('filterPriority') ? document.getElementById('filterPriority').value : '';
       const fCont = state.role === 'contractor' ? '' : document.getElementById('filterContractor').value;
 
       const roomFilterRow = document.getElementById('activeRoomFilterRow');
@@ -2203,6 +2533,7 @@
         (!fFloor || d.floor === fFloor) &&
         (!filterRoomName || d.room === filterRoomName) &&
         (!fStatus || d.status === fStatus) &&
+        (!fPriority || (d.priority || 'Средняя') === fPriority) &&
         (!fCont || d.contractor === fCont)
       );
       const box = document.getElementById('defectsContainer');
@@ -2253,9 +2584,14 @@
 
         const photoCount = Math.max(pIds.length, pUrls.length);
 
+        const pr = d.priority || 'Средняя';
+        const prBadge = '<span class="badge ' + priorityClass(pr) + '">' + escapeHTML(priorityLabel(pr)) + '</span>';
+        const critHtml = d.criterion ? '<div class="sub" style="color:#334155;">✓ Критерий закрытия: ' + escapeHTML(d.criterion) + '</div>' : '';
+
         return '<div class="card col">' +
-          '<div class="row space-between"><strong>' + syncBadge + escapeHTML(d.floor) + ' • ' + escapeHTML(d.room) + '</strong><span class="badge ' + statusClass(d.status) + '">' + escapeHTML(d.status) + '</span></div>' +
+          '<div class="row space-between"><strong>' + syncBadge + escapeHTML(d.floor) + ' • ' + escapeHTML(d.room) + '</strong><div class="row" style="gap:4px;">' + prBadge + '<span class="badge ' + statusClass(d.status) + '">' + escapeHTML(d.status) + '</span></div></div>' +
           '<div>' + escapeHTML(d.desc) + '</div>' +
+          critHtml +
           '<div class="sub">' + escapeHTML(d.system) + ' | ' + escapeHTML(d.contractor) + ' (' + escapeHTML(d.rep) + ') | СК: ' + escapeHTML(d.engineer) + '</div>' +
           '<div class="sub">Создано: ' + escapeHTML(d.date) + (d.dueDate ? ' • Срок: ' + escapeHTML(d.dueDate) : '') + (photoCount ? ' • Фото: ' + photoCount : '') + '</div>' +
           photosGridHtml +
@@ -2330,6 +2666,21 @@
       document.getElementById('repsList').innerHTML = state.reps.map((r, i) => '<div class="row space-between"><span>' + escapeHTML(r.name) + ' (' + escapeHTML(r.contractor) + ')</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="reps" data-idx="' + i + '">×</button></div>').join('');
       document.getElementById('engineersList').innerHTML = state.engineers.map((e, i) => '<div class="row space-between"><span>' + escapeHTML(e) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="engineers" data-idx="' + i + '">×</button></div>').join('');
       document.getElementById('managersList').innerHTML = state.managers.map((m, i) => '<div class="row space-between"><span>' + escapeHTML(m) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="managers" data-idx="' + i + '">×</button></div>').join('');
+
+      const tplAdminBox = document.getElementById('templatesAdminList');
+      if (tplAdminBox) {
+        tplAdminBox.innerHTML = state.templates.map((t, idx) => {
+          const item = normalizeTemplateItem(t, idx);
+          return '<div class="floor-item row space-between">' +
+            '<div class="col" style="gap:3px;">' +
+              '<div><strong>' + escapeHTML(item.code) + '</strong> • <span class="badge ' + priorityClass(item.priority) + '">' + escapeHTML(priorityLabel(item.priority)) + '</span> <span class="sub">(' + escapeHTML(item.system) + ')</span></div>' +
+              '<div>' + escapeHTML(item.text) + '</div>' +
+              (item.criterion ? '<div class="sub">Критерий: ' + escapeHTML(item.criterion) + '</div>' : '') +
+            '</div>' +
+            '<button type="button" class="btn-danger btn-sm" data-action="remove-template" data-idx="' + idx + '">×</button>' +
+          '</div>';
+        }).join('');
+      }
 
       document.getElementById('driveMain').value = state.drive.main;
       document.getElementById('drivePhotos').value = state.drive.photos;
@@ -2622,6 +2973,7 @@
       renderList();
     });
     document.getElementById('filterStatus').addEventListener('change', renderList);
+    document.getElementById('filterPriority').addEventListener('change', renderList);
     document.getElementById('filterContractor').addEventListener('change', renderList);
     document.getElementById('btnClearRoomFilter').addEventListener('click', () => {
       filterRoomName = '';
@@ -2630,8 +2982,31 @@
 
     document.getElementById('addFloor').addEventListener('change', populateAddRooms);
     document.getElementById('addContractor').addEventListener('change', populateAddReps);
+    document.getElementById('addTemplateSystemFilter').addEventListener('change', () => {
+      populateTemplateDropdown();
+      const hint = document.getElementById('addCriterionHint');
+      if (hint) hint.classList.add('hidden');
+    });
+
     document.getElementById('addTemplate').addEventListener('change', function() {
-      if (this.value) document.getElementById('addDesc').value = this.value;
+      const hint = document.getElementById('addCriterionHint');
+      if (this.value === '') {
+        if (hint) hint.classList.add('hidden');
+        return;
+      }
+      const item = state.templates[Number(this.value)];
+      if (!item) return;
+      document.getElementById('addDesc').value = item.text;
+      ensureSelectValue(document.getElementById('addSystem'), item.system);
+      ensureSelectValue(document.getElementById('addPriority'), item.priority);
+      if (hint) {
+        if (item.criterion) {
+          hint.textContent = 'Критерий закрытия (' + item.code + '): ' + item.criterion;
+          hint.classList.remove('hidden');
+        } else {
+          hint.classList.add('hidden');
+        }
+      }
     });
 
     document.getElementById('addPhotoCamera').addEventListener('change', async function() {
@@ -2717,6 +3092,7 @@
       else if (action === 'delete-room') deleteRoom(Number(btn.dataset.fidx), Number(btn.dataset.ridx));
       else if (action === 'remove-item') removeItem(btn.dataset.key, Number(btn.dataset.idx));
       else if (action === 'delete-tg-user') deleteTgUser(Number(btn.dataset.idx));
+      else if (action === 'remove-template') { state.templates.splice(Number(btn.dataset.idx), 1); saveLocal(); renderAll(); }
     });
 
     document.getElementById('btnAddFloor').addEventListener('click', function() {
@@ -2729,6 +3105,29 @@
       document.getElementById('newFloorName').value = '';
       saveLocal();
       renderAll();
+    });
+
+    document.getElementById('btnAddTemplateItem').addEventListener('click', function() {
+      const text = document.getElementById('tplTextInput').value.trim();
+      if (!text) return showToast('Введите формулировку типового замечания');
+      const system = document.getElementById('tplSystemInput').value;
+      const priority = document.getElementById('tplPriorityInput').value || 'Средняя';
+      const criterion = document.getElementById('tplCriterionInput').value.trim();
+      if (state.templates.some(t => t.text.toLowerCase() === text.toLowerCase())) {
+        return showToast('Такое типовое замечание уже есть в справочнике');
+      }
+      state.templates.push({
+        code: 'З-' + String(state.templates.length + 1).padStart(2, '0'),
+        system,
+        text,
+        priority,
+        criterion
+      });
+      document.getElementById('tplTextInput').value = '';
+      document.getElementById('tplCriterionInput').value = '';
+      saveLocal();
+      renderAll();
+      showToast('Типовое замечание добавлено в базу');
     });
 
     document.getElementById('btnSaveTgUser').addEventListener('click', saveTgUser);
