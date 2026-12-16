@@ -508,7 +508,11 @@
               <option value="Директор">Директор</option>
             </select>
           </div>
-          <button type="button" id="btnSaveTgUser" class="btn-primary">Добавить / обновить участника</button>
+          <div class="row">
+            <button type="button" id="btnSaveTgUser" class="btn-primary" style="flex:1">Добавить / обновить участника</button>
+            <button type="button" id="btnRefreshUsers" class="btn-outline">🔄 Из таблицы</button>
+          </div>
+          <div id="usersSyncHint" class="sub"></div>
           <div id="tgUsersList" class="col" style="margin-top:4px;"></div>
         </div>
         <div class="card col">
@@ -608,8 +612,8 @@
       window.Telegram.WebApp.expand();
     }
 
-    const STORAGE_KEY = 'stroycontrol_state_v15';
-    const LEGACY_KEYS = ['stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+    const STORAGE_KEY = 'stroycontrol_state_v16';
+    const LEGACY_KEYS = ['stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
     const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
     const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
     const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -1890,6 +1894,8 @@
         state.users = result.users;
         syncUsersToLocalDirectories(result.users);
         saveLocal();
+      } else {
+        console.warn('Apps Script вернул ответ без списка users — требуется опубликовать Новую версию в Apps Script');
       }
       await mergeRemoteDefects(result.defects);
       renderAll();
@@ -2046,7 +2052,8 @@
         }
 
         safeStorageSet(SYNC_PENDING_KEY, 'false');
-        const suffix = remoteCount !== null ? ' (в таблице: ' + remoteCount + ')' : '';
+        const usersSuffix = Array.isArray(state.users) ? ', участников: ' + state.users.length : '';
+        const suffix = remoteCount !== null ? ' (замечаний: ' + remoteCount + usersSuffix + ')' : '';
         if (lastTelegramWarning) {
           setSyncStatus('В таблицу записано, но Telegram вернул ошибку: ' + lastTelegramWarning, 'error');
           showToast('В таблицу сохранено, ошибка Telegram: ' + lastTelegramWarning);
@@ -2737,6 +2744,8 @@
           if (!state.engineers.includes(fio)) state.engineers.push(fio);
         } else if (role.includes('директор') || role.includes('руководител') || role === 'director' || role === 'manager') {
           if (!state.managers.includes(fio)) state.managers.push(fio);
+        } else if (!contractor && (role.includes('подрядчик') || role === 'contractor')) {
+          if (!state.contractors.includes(fio)) state.contractors.push(fio);
         }
         if (contractor && !state.reps.some(r => r.contractor === contractor && r.name === fio)) {
           state.reps.push({ contractor, name: fio });
@@ -3166,6 +3175,37 @@
     });
 
     document.getElementById('btnSaveTgUser').addEventListener('click', saveTgUser);
+    document.getElementById('btnRefreshUsers').addEventListener('click', async function() {
+      const hint = document.getElementById('usersSyncHint');
+      if (!state.drive.scriptUrl) {
+        return showToast('Не указан URL Apps Script');
+      }
+      this.disabled = true;
+      if (hint) hint.textContent = 'Загрузка вкладки «Участники»…';
+      try {
+        const tgId = getTelegramUserId();
+        const sep = state.drive.scriptUrl.includes('?') ? '&' : '?';
+        const url = tgId ? (state.drive.scriptUrl + sep + 'tgUserId=' + encodeURIComponent(tgId)) : state.drive.scriptUrl;
+        const resp = await fetch(url, { method: 'GET', mode: 'cors', redirect: 'follow' });
+        const res = await resp.json();
+        if (!Array.isArray(res.users)) {
+          if (hint) hint.textContent = '⚠️ Сервер вернул старый формат без списка участников. Опубликуйте «Новую версию» в Apps Script.';
+          showToast('В Apps Script ещё не опубликована новая версия кода');
+          return;
+        }
+        state.users = res.users;
+        syncUsersToLocalDirectories(res.users);
+        saveLocal();
+        renderAll();
+        if (hint) hint.textContent = '✅ Загружено с вкладки «Участники»: ' + res.users.length + ' чел.';
+        showToast('Список участников обновлён (' + res.users.length + ')');
+      } catch (err) {
+        if (hint) hint.textContent = '❌ Ошибка загрузки: ' + (err.message || 'проверьте сеть');
+        showToast('Ошибка: ' + (err.message || 'не удалось загрузить участников'));
+      } finally {
+        this.disabled = false;
+      }
+    });
 
     document.getElementById('btnAddContractor').addEventListener('click', function() {
       const v = document.getElementById('newContractorName').value.trim();
