@@ -192,6 +192,9 @@
     .subtabs button { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; font-size: 12px; white-space: nowrap; }
     .subtabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .floor-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: var(--card); }
+    .user-group { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .user-group-header { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: var(--text); padding: 2px 0; }
+    .user-group-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: 11px; font-weight: 700; }
     .room-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); padding: 5px 9px; border-radius: 8px; margin: 4px 4px 0 0; font-size: 12px; border: 1px solid transparent; }
     .room-pill-btn { cursor: pointer; font-weight: 400; color: var(--text); }
     .room-pill-btn:active { border-color: var(--primary); }
@@ -612,8 +615,8 @@
       window.Telegram.WebApp.expand();
     }
 
-    const STORAGE_KEY = 'stroycontrol_state_v16';
-    const LEGACY_KEYS = ['stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+    const STORAGE_KEY = 'stroycontrol_state_v19';
+    const LEGACY_KEYS = ['stroycontrol_state_v18', 'stroycontrol_state_v17', 'stroycontrol_state_v16', 'stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
     const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
     const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
     const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -1558,6 +1561,7 @@
     }
 
     let state = loadState();
+    syncUsersToLocalDirectories(state.users);
     if (!state.contractors.includes(state.activeContractor)) {
       state.activeContractor = state.contractors[0] || '';
     }
@@ -2394,13 +2398,14 @@
 
     function populateAddReps() {
       const cName = document.getElementById('addContractor').value;
-      const reps = state.reps.filter(r => r.contractor === cName);
+      const reps = state.reps.filter(r => sameOrgName(r.contractor, cName) || r.contractor === '*');
+      const uniqueNames = [...new Set(reps.map(r => r.name))];
       const sel = document.getElementById('addRep');
       const prev = sel.value;
-      sel.innerHTML = reps.length
-        ? reps.map(r => optionHTML(r.name)).join('')
+      sel.innerHTML = uniqueNames.length
+        ? uniqueNames.map(name => optionHTML(name)).join('')
         : optionHTML('Не назначен');
-      if (prev && reps.some(r => r.name === prev)) sel.value = prev;
+      if (prev && uniqueNames.includes(prev)) sel.value = prev;
     }
 
     async function saveDefectForm() {
@@ -2692,21 +2697,48 @@
 
       const tgUsersBox = document.getElementById('tgUsersList');
       if (tgUsersBox) {
-        tgUsersBox.innerHTML = state.users.length
-          ? state.users.map((u, i) =>
-              '<div class="floor-item row space-between">' +
-                '<div class="col" style="gap:2px;">' +
-                  '<strong>' + escapeHTML(u.fio || 'Без ФИО') + ' <span class="badge st-check">' + escapeHTML(u.role || '') + '</span></strong>' +
-                  '<span class="sub">ID: ' + escapeHTML(u.tgId || 'не указан') + (u.phone ? ' • Тел: ' + escapeHTML(u.phone) : '') + (u.contractor ? ' • ' + escapeHTML(u.contractor) : '') + '</span>' +
-                '</div>' +
-                '<button type="button" class="btn-danger btn-sm" data-action="delete-tg-user" data-idx="' + i + '">×</button>' +
-              '</div>'
-            ).join('')
-          : '<div class="sub">Список участников пуст. Добавьте первого участника выше или заполните вкладку «Участники» в Google Таблице.</div>';
+        if (!state.users.length) {
+          tgUsersBox.innerHTML = '<div class="sub">Список участников пуст. Добавьте первого участника выше или заполните вкладку «Участники» в Google Таблице.</div>';
+        } else {
+          const groups = [
+            { key: 'sk', title: 'Инженер СК', items: [] },
+            { key: 'contractor', title: 'Подрядчик', items: [] },
+            { key: 'director', title: 'Директор', items: [] }
+          ];
+          state.users.forEach((u, i) => {
+            const rawRole = String(u.role || '').trim().toLowerCase();
+            let targetKey = 'contractor';
+            if (rawRole.includes('инженер') || rawRole === 'sk' || rawRole === 'ск' || rawRole.includes('технадзор')) {
+              targetKey = 'sk';
+            } else if (rawRole.includes('директор') || rawRole.includes('руководител') || rawRole.includes('начальник') || rawRole === 'director' || rawRole === 'manager') {
+              targetKey = 'director';
+            }
+            groups.find(g => g.key === targetKey).items.push({ u, idx: i });
+          });
+
+          tgUsersBox.innerHTML = groups.map(g => {
+            const cardsHtml = g.items.length
+              ? g.items.map(({ u, idx }) =>
+                  '<div class="floor-item row space-between" style="margin-bottom:0;">' +
+                    '<div class="col" style="gap:2px;">' +
+                      '<strong>' + escapeHTML(u.fio || 'Без ФИО') + ' <span class="badge st-check">' + escapeHTML(u.role || g.title) + '</span></strong>' +
+                      '<span class="sub">ID: ' + escapeHTML(u.tgId || 'не указан') + (u.phone ? ' • Тел: ' + escapeHTML(u.phone) : '') + (u.contractor ? ' • ' + escapeHTML(u.contractor) : '') + '</span>' +
+                    '</div>' +
+                    '<button type="button" class="btn-danger btn-sm" data-action="delete-tg-user" data-idx="' + idx + '">×</button>' +
+                  '</div>'
+                ).join('')
+              : '<div class="sub" style="padding:4px 2px;">Нет участников в этой подгруппе</div>';
+
+            return '<div class="user-group">' +
+              '<div class="user-group-header"><span>' + escapeHTML(g.title) + '</span><span class="user-group-count">' + g.items.length + '</span></div>' +
+              cardsHtml +
+            '</div>';
+          }).join('');
+        }
       }
 
       document.getElementById('contractorsList').innerHTML = state.contractors.map((c, i) => '<div class="row space-between"><span>' + escapeHTML(c) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="contractors" data-idx="' + i + '">×</button></div>').join('');
-      document.getElementById('repsList').innerHTML = state.reps.map((r, i) => '<div class="row space-between"><span>' + escapeHTML(r.name) + ' (' + escapeHTML(r.contractor) + ')</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="reps" data-idx="' + i + '">×</button></div>').join('');
+      document.getElementById('repsList').innerHTML = state.reps.map((r, i) => '<div class="row space-between"><span>' + escapeHTML(r.name) + ' (' + escapeHTML(r.contractor === '*' ? 'Любой подрядчик' : r.contractor) + ')</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="reps" data-idx="' + i + '">×</button></div>').join('');
       document.getElementById('engineersList').innerHTML = state.engineers.map((e, i) => '<div class="row space-between"><span>' + escapeHTML(e) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="engineers" data-idx="' + i + '">×</button></div>').join('');
       document.getElementById('managersList').innerHTML = state.managers.map((m, i) => '<div class="row space-between"><span>' + escapeHTML(m) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="managers" data-idx="' + i + '">×</button></div>').join('');
 
@@ -2731,24 +2763,60 @@
       document.getElementById('appsScriptUrl').value = state.drive.scriptUrl || '';
     }
 
+    function normalizeOrgName(raw) {
+      return String(raw || '')
+        .trim()
+        .replace(/[«»"']/g, '"')
+        .replace(/\s+/g, ' ');
+    }
+
+    function sameOrgName(a, b) {
+      const na = normalizeOrgName(a).toLowerCase();
+      const nb = normalizeOrgName(b).toLowerCase();
+      if (!na || !nb) return false;
+      if (na === nb) return true;
+      return na.replace(/"/g, '') === nb.replace(/"/g, '');
+    }
+
+    function resolveCanonicalContractor(rawContractor) {
+      const clean = String(rawContractor || '').trim();
+      if (!clean) return '';
+      const existing = state.contractors.find(c => sameOrgName(c, clean));
+      if (existing) return existing;
+      state.contractors.push(clean);
+      return clean;
+    }
+
     function syncUsersToLocalDirectories(usersArr) {
       validArray(usersArr).forEach(u => {
         const fio = String(u.fio || '').trim();
-        const contractor = String(u.contractor || '').trim();
+        const rawCont = String(u.contractor || '').trim();
         const role = String(u.role || '').trim().toLowerCase();
-        if (contractor && !state.contractors.includes(contractor)) {
-          state.contractors.push(contractor);
-        }
+        const canonicalCont = resolveCanonicalContractor(rawCont);
+
         if (!fio) return;
-        if (role.includes('инженер') || role === 'sk') {
-          if (!state.engineers.includes(fio)) state.engineers.push(fio);
-        } else if (role.includes('директор') || role.includes('руководител') || role === 'director' || role === 'manager') {
-          if (!state.managers.includes(fio)) state.managers.push(fio);
-        } else if (!contractor && (role.includes('подрядчик') || role === 'contractor')) {
-          if (!state.contractors.includes(fio)) state.contractors.push(fio);
+
+        const isEngineer = role.includes('инженер') || role === 'sk' || role === 'ск' || role.includes('технадзор');
+        const isManager = role.includes('директор') || role.includes('руководител') || role === 'director' || role === 'manager';
+
+        if (isEngineer) {
+          if (!state.engineers.some(e => e.trim().toLowerCase() === fio.toLowerCase())) {
+            state.engineers.push(fio);
+          }
+        } else if (isManager) {
+          if (!state.managers.some(m => m.trim().toLowerCase() === fio.toLowerCase())) {
+            state.managers.push(fio);
+          }
         }
-        if (contractor && !state.reps.some(r => r.contractor === contractor && r.name === fio)) {
-          state.reps.push({ contractor, name: fio });
+
+        if (canonicalCont && !isEngineer && !isManager) {
+          if (!state.reps.some(r => sameOrgName(r.contractor, canonicalCont) && r.name.toLowerCase() === fio.toLowerCase())) {
+            state.reps.push({ contractor: canonicalCont, name: fio });
+          }
+        } else if (!canonicalCont && !isEngineer && !isManager && (role.includes('подрядчик') || role === 'contractor')) {
+          if (!state.reps.some(r => r.contractor === '*' && r.name.toLowerCase() === fio.toLowerCase())) {
+            state.reps.push({ contractor: '*', name: fio });
+          }
         }
       });
     }
@@ -2764,7 +2832,7 @@
         return showToast('Укажите Telegram ID или ФИО участника');
       }
       if (role === 'Подрядчик' && !contractor) {
-        return showToast('Для роли «Подрядчик» выберите организацию');
+        return showToast('Для роли «Подрядчик» выберите организацию в выпадающем списке');
       }
 
       const btn = document.getElementById('btnSaveTgUser');
@@ -2819,7 +2887,13 @@
       });
       if (!ok) return;
 
+      const removedFio = String(u.fio || '').trim().toLowerCase();
       state.users.splice(idx, 1);
+      if (removedFio) {
+        state.engineers = state.engineers.filter(e => e.trim().toLowerCase() !== removedFio);
+        state.managers = state.managers.filter(m => m.trim().toLowerCase() !== removedFio);
+        state.reps = state.reps.filter(r => r.name.trim().toLowerCase() !== removedFio);
+      }
       saveLocal();
       renderAll();
 
@@ -3259,28 +3333,80 @@
       }
     });
 
-    document.getElementById('btnAddEngineer').addEventListener('click', function() {
+    document.getElementById('btnAddEngineer').addEventListener('click', async function() {
       const v = document.getElementById('newEngineerName').value.trim();
       if (!v) return;
-      if (state.engineers.some(e => e.toLowerCase() === v.toLowerCase())) {
+      if (state.engineers.some(e => e.trim().toLowerCase() === v.toLowerCase())) {
         return showToast('Этот инженер уже добавлен');
       }
       state.engineers.push(v);
+      if (!state.users.some(u => String(u.fio || '').trim().toLowerCase() === v.toLowerCase())) {
+        state.users.push({ tgId: '', phone: '', fio: v, contractor: '', role: 'Инженер СК', note: '' });
+      }
       document.getElementById('newEngineerName').value = '';
       saveLocal();
       renderAll();
+      if (state.drive.scriptUrl) {
+        try {
+          const res = await postToScript({
+            action: 'saveUser',
+            userTgId: '',
+            phone: '',
+            fio: v,
+            contractor: '',
+            role: 'Инженер СК'
+          });
+          if (res && Array.isArray(res.users)) {
+            state.users = res.users;
+            syncUsersToLocalDirectories(res.users);
+            saveLocal();
+            renderAll();
+          }
+          showToast('Инженер СК добавлен и записан на вкладку «Участники»');
+        } catch (err) {
+          showToast('Добавлено локально (ошибка записи в таблицу: ' + (err.message || 'сеть') + ')');
+        }
+      } else {
+        showToast('Инженер СК добавлен');
+      }
     });
 
-    document.getElementById('btnAddManager').addEventListener('click', function() {
+    document.getElementById('btnAddManager').addEventListener('click', async function() {
       const v = document.getElementById('newManagerName').value.trim();
       if (!v) return;
-      if (state.managers.some(m => m.toLowerCase() === v.toLowerCase())) {
+      if (state.managers.some(m => m.trim().toLowerCase() === v.toLowerCase())) {
         return showToast('Этот руководитель уже добавлен');
       }
       state.managers.push(v);
+      if (!state.users.some(u => String(u.fio || '').trim().toLowerCase() === v.toLowerCase())) {
+        state.users.push({ tgId: '', phone: '', fio: v, contractor: '', role: 'Директор', note: '' });
+      }
       document.getElementById('newManagerName').value = '';
       saveLocal();
       renderAll();
+      if (state.drive.scriptUrl) {
+        try {
+          const res = await postToScript({
+            action: 'saveUser',
+            userTgId: '',
+            phone: '',
+            fio: v,
+            contractor: '',
+            role: 'Директор'
+          });
+          if (res && Array.isArray(res.users)) {
+            state.users = res.users;
+            syncUsersToLocalDirectories(res.users);
+            saveLocal();
+            renderAll();
+          }
+          showToast('Руководитель добавлен и записан на вкладку «Участники»');
+        } catch (err) {
+          showToast('Добавлено локально (ошибка записи в таблицу: ' + (err.message || 'сеть') + ')');
+        }
+      } else {
+        showToast('Руководитель добавлен');
+      }
     });
 
     ['driveMain', 'drivePhotos', 'driveDefects', 'appsScriptUrl'].forEach(id => {
