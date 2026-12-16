@@ -62,7 +62,7 @@
  body.tg-dark .edit-banner { background: rgba(37, 99, 235, 0.2); border-color: rgba(96, 165, 250, 0.4); color: #bfdbfe; }
  body.tg-dark .user-group-count, body.tg-dark .picker-cnt-ok { background: rgba(255, 255, 255, 0.12); color: #cbd5e1; }
  body.tg-dark .defect-actions { border-top-color: var(--border); }
- body.tg-dark select option { background: #1e293b; color: #f1f5f9; }
+
  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
  body { background: var(--bg); color: var(--text); padding-bottom: 78px; font-size: 14px; }
  header {
@@ -86,6 +86,44 @@
  padding: 8px 10px;
  background: var(--card);
  color: var(--text);
+ }
+ select {
+ appearance: auto;
+ -webkit-appearance: menulist;
+ position: relative;
+ z-index: 3;
+ cursor: pointer;
+ min-height: 36px;
+ pointer-events: auto;
+ }
+ .admin-floor-head {
+ width: 100%;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 8px;
+ background: transparent;
+ color: var(--text);
+ padding: 2px 0;
+ text-align: left;
+ font-weight: 700;
+ font-size: 14px;
+ }
+ .admin-floor-meta {
+ display: inline-flex;
+ align-items: center;
+ gap: 8px;
+ font-size: 12px;
+ color: var(--muted);
+ font-weight: 600;
+ }
+ .admin-floor-body {
+ display: flex;
+ flex-direction: column;
+ gap: 8px;
+ padding-top: 8px;
+ margin-top: 6px;
+ border-top: 1px solid var(--border);
  }
  select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
  button { cursor: pointer; font-weight: 600; border: none; -webkit-tap-highlight-color: transparent; }
@@ -179,6 +217,61 @@
    flex: 0 0 auto;
    min-width: 38px;
    padding: 7px 10px;
+ }
+ .card-open-trigger {
+   cursor: pointer;
+   border-radius: 8px;
+   transition: background 0.12s;
+ }
+ .card-open-trigger:active { background: var(--surface-alt); }
+ .photo-toggle-btn {
+   background: var(--primary-soft);
+   color: var(--primary);
+   border: 1px solid rgba(37, 99, 235, 0.25);
+   padding: 4px 9px;
+   border-radius: 7px;
+   font-size: 12px;
+   font-weight: 600;
+   display: inline-flex;
+   align-items: center;
+   gap: 4px;
+ }
+ .detail-backdrop {
+   position: fixed;
+   inset: 0;
+   background: rgba(15, 23, 42, 0.6);
+   z-index: 66;
+   display: flex;
+   align-items: flex-end;
+   justify-content: center;
+ }
+ .detail-sheet {
+   background: var(--card);
+   color: var(--text);
+   border-radius: 16px 16px 0 0;
+   width: 100%;
+   max-width: 720px;
+   max-height: 88vh;
+   overflow-y: auto;
+   padding: 14px 14px 24px;
+   display: flex;
+   flex-direction: column;
+   gap: 10px;
+   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.25);
+ }
+ .detail-head {
+   display: flex;
+   justify-content: space-between;
+   align-items: flex-start;
+   gap: 8px;
+   padding-bottom: 8px;
+   border-bottom: 1px solid var(--border);
+ }
+ .detail-section-title {
+   font-size: 12px;
+   font-weight: 700;
+   color: var(--muted);
+   margin-top: 2px;
  }
  .nav {
  position: fixed;
@@ -952,7 +1045,8 @@
  </div>
  <input id="userFioInput" placeholder="Фамилия, имя, отчество" />
  <div class="grid-2">
- <select id="userContractorSelect" aria-label="Подрядчик участника"></select>
+ <input id="userContractorSelect" list="contractorsDatalist" placeholder="Подрядчик (напр. ООО «А1»)" aria-label="Подрядчик участника" />
+ <datalist id="contractorsDatalist"></datalist>
  <select id="userRoleSelect" aria-label="Роль участника">
  <option value="Инженер СК">Инженер СК</option>
  <option value="Подрядчик" selected>Подрядчик</option>
@@ -966,24 +1060,7 @@
  <div id="usersSyncHint" class="sub"></div>
  <div id="tgUsersList" class="col" style="margin-top:4px;"></div>
  </div>
- <div class="card col">
- <h4>Подрядчики</h4>
- <div class="row">
- <input id="newContractorName" placeholder="Название организации" style="flex:1" />
- <button type="button" id="btnAddContractor" class="btn-primary">+</button>
- </div>
- <div id="contractorsList" class="col"></div>
- </div>
 
- <div class="card col">
- <h4>Ответственные от подрядчиков</h4>
- <div class="grid-2">
- <select id="repContractorSelect"></select>
- <input id="newRepName" placeholder="ФИО ответственного" />
- </div>
- <button type="button" id="btnAddRep" class="btn-primary">Добавить ответственного</button>
- <div id="repsList" class="col"></div>
- </div>
 
 
  </div>
@@ -1051,6 +1128,27 @@
  <button type="button" id="btnCloseLightbox" class="btn-primary btn-sm">Закрыть</button>
  </div>
 
+ <!-- Карточка замечания (просмотр фото и деталей при открытии) -->
+ <div id="defectDetailBackdrop" class="detail-backdrop hidden" role="dialog" aria-modal="true">
+   <div id="defectDetailSheet" class="detail-sheet">
+     <div class="detail-head">
+       <div style="min-width:0;flex:1;">
+         <div id="detailLocTitle" class="brand" style="font-size:15px;"></div>
+         <div id="detailMetaSub" class="sub" style="margin-top:2px;"></div>
+       </div>
+       <button type="button" id="btnCloseDetail" class="btn-outline btn-sm">Закрыть</button>
+     </div>
+     <div id="detailBadgesRow" class="row" style="gap:6px;"></div>
+     <div id="detailDescText" class="defect-desc"></div>
+     <div id="detailCriterionBox" class="sub hidden" style="background:var(--surface-alt);padding:7px 9px;border-radius:8px;border:1px solid var(--border);color:var(--text);"></div>
+     <div class="detail-section-title">Фотоматериалы</div>
+     <div id="detailPhotosGrid" class="photo-grid hidden"></div>
+     <div id="detailLinksRow" class="row"></div>
+     <div id="detailEmptyPhotos" class="sub">Фотографии к замечанию не приложены</div>
+     <div id="detailActionsRow" class="defect-actions"></div>
+   </div>
+ </div>
+
  <!-- Полноэкранный выбор помещения (Вариант 3) -->
  <div id="roomPickerBackdrop" class="picker-backdrop hidden" role="dialog" aria-modal="true">
    <div class="picker-header">
@@ -1095,8 +1193,8 @@
  } catch {}
  }
 
- const STORAGE_KEY = 'stroycontrol_state_v25';
- const LEGACY_KEYS = ['stroycontrol_state_v24', 'stroycontrol_state_v23', 'stroycontrol_state_v22', 'stroycontrol_state_v21', 'stroycontrol_state_v20', 'stroycontrol_state_v19', 'stroycontrol_state_v18', 'stroycontrol_state_v17', 'stroycontrol_state_v16', 'stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+ const STORAGE_KEY = 'stroycontrol_state_v27';
+ const LEGACY_KEYS = ['stroycontrol_state_v26', 'stroycontrol_state_v25', 'stroycontrol_state_v24', 'stroycontrol_state_v23', 'stroycontrol_state_v22', 'stroycontrol_state_v21', 'stroycontrol_state_v20', 'stroycontrol_state_v19', 'stroycontrol_state_v18', 'stroycontrol_state_v17', 'stroycontrol_state_v16', 'stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
  const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
  const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
  const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -1110,6 +1208,7 @@
  let currentTab = 'list';
  let filterRoomName = '';
  let pickerSelectedFloor = '';
+ const adminExpandedFloors = new Set();
  let editingDefectId = null;
  // Элемент draftPhotos: { key: string|null, dataUrl: string }
  let draftPhotos = [];
@@ -1815,7 +1914,117 @@
  toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
  }
 
- function openLightbox(src) {
+ let activeDetailDefectId = null;
+
+ function closeDefectDetail() {
+ activeDetailDefectId = null;
+ document.getElementById('defectDetailBackdrop').classList.add('hidden');
+ }
+
+ async function openDefectDetail(id) {
+ const d = state.defects.find(x => String(x.id) === String(id));
+ if (!d) return;
+ activeDetailDefectId = d.id;
+
+ const todayStr = localISO();
+ const pr = d.priority || 'Средняя';
+ const isDone = d.status === 'Устранено';
+ const isOverdue = !isDone && Boolean(d.dueDate) && d.dueDate < todayStr;
+
+ document.getElementById('detailLocTitle').textContent = (d.floor || '') + ' • ' + (d.room || '');
+ const metaParts = [];
+ if (d.system) metaParts.push(d.system);
+ if (d.contractor) metaParts.push(d.contractor + (d.rep && d.rep !== 'Не назначен' ? ' (' + d.rep + ')' : ''));
+ if (d.engineer) metaParts.push('СК: ' + d.engineer);
+ if (d.date) metaParts.push('Создано: ' + d.date);
+ if (d.dueDate) metaParts.push('Срок: ' + d.dueDate);
+ document.getElementById('detailMetaSub').textContent = metaParts.join(' • ');
+
+ const badges = [];
+ if (isOverdue) badges.push('<span class="badge st-open">⏰ Просрочено</span>');
+ badges.push('<span class="badge ' + priorityClass(pr) + '">' + escapeHTML(priorityLabel(pr)) + '</span>');
+ badges.push('<span class="badge ' + statusClass(d.status) + '">' + escapeHTML(d.status) + '</span>');
+ document.getElementById('detailBadgesRow').innerHTML = badges.join('');
+
+ document.getElementById('detailDescText').textContent = d.desc || '';
+
+ const critBox = document.getElementById('detailCriterionBox');
+ if (d.criterion) {
+   critBox.textContent = '✓ Критерий закрытия: ' + d.criterion;
+   critBox.classList.remove('hidden');
+ } else {
+   critBox.classList.add('hidden');
+ }
+
+ const pIds = validArray(d.photoIds);
+ const pUrls = validArray(d.photoUrls).filter(u => /^https:\/\//.test(u));
+ const gridEl = document.getElementById('detailPhotosGrid');
+ const linksEl = document.getElementById('detailLinksRow');
+ const emptyEl = document.getElementById('detailEmptyPhotos');
+
+ gridEl.innerHTML = '';
+ gridEl.classList.add('hidden');
+ linksEl.innerHTML = '';
+
+ if (pIds.length) {
+   gridEl.innerHTML = pIds.map((pKey, idx) =>
+     '<div class="photo-thumb-wrap hidden" data-detail-photo-wrap="' + escapeHTML(pKey) + '">' +
+       '<img data-detail-photo-key="' + escapeHTML(pKey) + '" data-action="open-lightbox" class="photo-thumb" alt="Фото ' + (idx + 1) + '" />' +
+     '</div>'
+   ).join('');
+   gridEl.querySelectorAll('img[data-detail-photo-key]').forEach(async img => {
+     try {
+       const data = await getPhoto(img.dataset.detailPhotoKey);
+       if (data && data.startsWith('data:image/')) {
+         img.src = data;
+         gridEl.classList.remove('hidden');
+         const wrap = img.closest('.photo-thumb-wrap');
+         if (wrap) wrap.classList.remove('hidden');
+         emptyEl.classList.add('hidden');
+       }
+     } catch {}
+   });
+ }
+
+ if (pUrls.length) {
+   linksEl.innerHTML = pUrls.map((u, idx) =>
+     '<a class="photo-link" href="' + escapeHTML(u) + '" target="_blank" rel="noopener noreferrer">🖼 Фото ' + (idx + 1) + ' на Google Диске</a>'
+   ).join('');
+   emptyEl.classList.add('hidden');
+ }
+
+ if (!pIds.length && !pUrls.length) {
+   emptyEl.classList.remove('hidden');
+ }
+
+ const idStr = escapeHTML(d.id);
+ let actions = '';
+ if (state.role === 'contractor' && d.contractor === state.activeContractor && d.status !== 'Устранено') {
+   if (d.status === 'Открыто') {
+     actions += '<button type="button" class="btn-outline btn-action" data-action="detail-status" data-id="' + idStr + '" data-status="В работе">Взять в работу</button>';
+   }
+   if (d.status !== 'На проверке') {
+     actions += '<button type="button" class="btn-primary btn-action" data-action="detail-status" data-id="' + idStr + '" data-status="На проверке">На проверку</button>';
+   }
+ }
+ if (state.role === 'sk') {
+   if (d.status !== 'Устранено') {
+     actions += '<button type="button" class="btn-ok btn-action" data-action="detail-status" data-id="' + idStr + '" data-status="Устранено">✓ Принять</button>';
+   }
+   if (d.status === 'На проверке') {
+     actions += '<button type="button" class="btn-danger btn-action" data-action="detail-status" data-id="' + idStr + '" data-status="В работе">↩ Доработать</button>';
+   }
+   actions += '<button type="button" class="btn-outline btn-action" data-action="detail-edit" data-id="' + idStr + '">✏️ Изменить</button>';
+   actions += '<button type="button" class="btn-danger btn-action btn-icon-only" data-action="detail-delete" data-id="' + idStr + '" title="Удалить" aria-label="Удалить">🗑</button>';
+ }
+ const actRow = document.getElementById('detailActionsRow');
+ actRow.innerHTML = actions;
+ actRow.classList.toggle('hidden', !actions);
+
+ document.getElementById('defectDetailBackdrop').classList.remove('hidden');
+ }
+
+  function openLightbox(src) {
  if (!src) return;
  document.getElementById('lightboxImg').src = src;
  document.getElementById('lightboxBackdrop').classList.remove('hidden');
@@ -2956,16 +3165,9 @@
  }
  populateTemplateDropdown();
 
- const repSel = document.getElementById('repContractorSelect');
- const prevRepSel = repSel.value;
- repSel.innerHTML = state.contractors.map(c => optionHTML(c)).join('');
- if (prevRepSel && state.contractors.includes(prevRepSel)) repSel.value = prevRepSel;
-
- const userContSel = document.getElementById('userContractorSelect');
- if (userContSel) {
- const prevUserCont = userContSel.value;
- userContSel.innerHTML = optionHTML('', '— Без подрядчика (СК / Директор) —') + state.contractors.map(c => optionHTML(c)).join('');
- if (prevUserCont && state.contractors.includes(prevUserCont)) userContSel.value = prevUserCont;
+ const contListEl = document.getElementById('contractorsDatalist');
+ if (contListEl) {
+ contListEl.innerHTML = state.contractors.map(c => optionHTML(c)).join('');
  }
  }
 
@@ -3326,21 +3528,7 @@
  const syncBadge = isPending ? '<span class="unsynced-dot" title="Ожидает отправки на сервер"></span>' : '';
 
  const pIds = validArray(d.photoIds);
- const photosGridHtml = pIds.length
- ? '<div class="photo-grid">' + pIds.map((pKey, idx) =>
- '<div class="photo-thumb-wrap hidden" data-photo-wrap="' + escapeHTML(pKey) + '">' +
- '<img data-photo-key="' + escapeHTML(pKey) + '" data-action="open-lightbox" class="photo-thumb" alt="Фото ' + (idx + 1) + '" />' +
- '</div>'
- ).join('') + '</div>'
- : '';
-
  const pUrls = validArray(d.photoUrls).filter(u => /^https:\/\//.test(u));
- const linksHtml = pUrls.length
- ? '<div class="row">' + pUrls.map((u, idx) =>
- '<a class="photo-link" href="' + escapeHTML(u) + '" target="_blank" rel="noopener noreferrer">🖼 Фото ' + (idx + 1) + ' на Диске</a>'
- ).join('') + '</div>'
- : '';
-
  const photoCount = Math.max(pIds.length, pUrls.length);
 
  const pr = d.priority || 'Средняя';
@@ -3348,7 +3536,7 @@
  const isOverdue = !isDone && Boolean(d.dueDate) && d.dueDate < todayStr;
  const prioCardClass = isDone ? 'is-done' : (pr === 'Высокая' ? 'prio-high' : (pr === 'Низкая' ? 'prio-low' : 'prio-mid'));
  const overdueBadge = isOverdue ? '<span class="badge st-open">⏰ Просрочено</span>' : '';
- const critHtml = d.criterion ? '<div class="sub" style="color:#334155;">✓ ' + escapeHTML(d.criterion) + '</div>' : '';
+ const critHtml = d.criterion ? '<div class="sub" style="color:var(--muted);">✓ ' + escapeHTML(d.criterion) + '</div>' : '';
 
  const chips = [];
  if (d.system) chips.push('<span class="meta-chip">' + escapeHTML(d.system) + '</span>');
@@ -3361,31 +3549,22 @@
    chips.push('<span class="meta-chip ' + dueCls + '">⏳ ' + escapeHTML(d.dueDate) + '</span>');
  }
  if (d.engineer) chips.push('<span class="meta-chip">СК: ' + escapeHTML(d.engineer) + '</span>');
- if (photoCount) chips.push('<span class="meta-chip">📷 ' + photoCount + '</span>');
+
+ const photoOpenBtn = photoCount
+   ? '<button type="button" class="photo-toggle-btn" data-action="open-detail" data-id="' + idStr + '">📷 Фото (' + photoCount + ') • Открыть</button>'
+   : '<button type="button" class="btn-outline btn-sm" data-action="open-detail" data-id="' + idStr + '">Открыть карточку</button>';
 
  return '<div class="card col defect-card ' + prioCardClass + '">' +
+ '<div class="card-open-trigger col" style="gap:6px;" data-action="open-detail" data-id="' + idStr + '">' +
  '<div class="defect-head"><div class="defect-loc">' + syncBadge + escapeHTML(d.floor) + ' • ' + escapeHTML(d.room) + '</div><div class="defect-badges">' + overdueBadge + '<span class="badge ' + statusClass(d.status) + '">' + escapeHTML(d.status) + '</span></div></div>' +
  '<div class="defect-desc">' + escapeHTML(d.desc) + '</div>' +
  critHtml +
  '<div class="meta-chips">' + chips.join('') + '</div>' +
- photosGridHtml +
- linksHtml +
+ '</div>' +
+ '<div class="row space-between" style="margin-top:2px;">' + photoOpenBtn + '</div>' +
  (actions ? '<div class="defect-actions">' + actions + '</div>' : '') +
  '</div>';
  }).join('');
-
- box.querySelectorAll('img[data-photo-key]').forEach(async img => {
- try {
- const data = await getPhoto(img.dataset.photoKey);
- if (data && data.startsWith('data:image/')) {
- img.src = data;
- const wrap = img.closest('.photo-thumb-wrap');
- if (wrap) wrap.classList.remove('hidden');
- }
- } catch (error) {
- console.error('Не удалось показать фотографию', error);
- }
- });
  }
 
  function progressToneClass(pct) {
@@ -3443,17 +3622,30 @@
  }
 
  function renderAdmin() {
- document.getElementById('floorsAdminList').innerHTML = state.floors.map((f, idx) =>
- '<div class="floor-item col">' +
- '<div class="row space-between"><strong>' + escapeHTML(f.name) + '</strong><div class="row">' +
- '<button type="button" class="btn-outline btn-sm" data-action="rename-floor" data-idx="' + idx + '">Переименовать</button>' +
- '<button type="button" class="btn-danger btn-sm" data-action="delete-floor" data-idx="' + idx + '">Удалить</button>' +
- '</div></div>' +
- '<div>' + f.rooms.map((r, rIdx) => '<span class="room-pill">' + escapeHTML(r) + ' <button type="button" data-action="delete-room" data-fidx="' + idx + '" data-ridx="' + rIdx + '" style="background:transparent;padding:0 2px;color:var(--danger);font-size:14px;line-height:1;">×</button></span>').join('') + '</div>' +
- '<div class="row"><input id="newRoom_' + idx + '" placeholder="Новое помещение" style="flex:1" />' +
- '<button type="button" class="btn-primary btn-sm" data-action="add-room" data-idx="' + idx + '">+ Помещение</button></div>' +
- '</div>'
- ).join('');
+ document.getElementById('floorsAdminList').innerHTML = state.floors.map((f, idx) => {
+ const fKey = String(f.id || f.name || idx);
+ const isOpen = adminExpandedFloors.has(fKey);
+ const bodyHtml = isOpen
+   ? '<div class="admin-floor-body">' +
+       '<div>' + (f.rooms.length
+         ? f.rooms.map((r, rIdx) => '<span class="room-pill">' + escapeHTML(r) + ' <button type="button" data-action="delete-room" data-fidx="' + idx + '" data-ridx="' + rIdx + '" style="background:transparent;padding:0 2px;color:var(--danger);font-size:14px;line-height:1;">×</button></span>').join('')
+         : '<span class="sub">Помещения не добавлены</span>') + '</div>' +
+       '<div class="row"><input id="newRoom_' + idx + '" placeholder="Новое помещение" style="flex:1" />' +
+       '<button type="button" class="btn-primary btn-sm" data-action="add-room" data-idx="' + idx + '">+ Помещение</button></div>' +
+       '<div class="row" style="margin-top:2px;">' +
+       '<button type="button" class="btn-outline btn-sm" data-action="rename-floor" data-idx="' + idx + '">Переименовать этаж</button>' +
+       '<button type="button" class="btn-danger btn-sm" data-action="delete-floor" data-idx="' + idx + '">Удалить этаж</button>' +
+       '</div>' +
+     '</div>'
+   : '';
+ return '<div class="floor-item">' +
+   '<button type="button" class="admin-floor-head" data-action="toggle-floor" data-fkey="' + escapeHTML(fKey) + '">' +
+     '<span>' + escapeHTML(f.name) + '</span>' +
+     '<span class="admin-floor-meta"><span>Пом.: ' + f.rooms.length + '</span><span>' + (isOpen ? 'Свернуть ▴' : 'Открыть ▾') + '</span></span>' +
+   '</button>' +
+   bodyHtml +
+ '</div>';
+ }).join('');
 
  const tgUsersBox = document.getElementById('tgUsersList');
  if (tgUsersBox) {
@@ -3497,8 +3689,6 @@
  }
  }
 
- document.getElementById('contractorsList').innerHTML = state.contractors.map((c, i) => '<div class="row space-between"><span>' + escapeHTML(c) + '</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="contractors" data-idx="' + i + '">×</button></div>').join('');
- document.getElementById('repsList').innerHTML = state.reps.map((r, i) => '<div class="row space-between"><span>' + escapeHTML(r.name) + ' (' + escapeHTML(r.contractor === '*' ? 'Любой подрядчик' : r.contractor) + ')</span><button type="button" class="btn-danger btn-sm" data-action="remove-item" data-key="reps" data-idx="' + i + '">×</button></div>').join('');
 
 
  const tplAdminBox = document.getElementById('templatesAdminList');
@@ -3547,7 +3737,14 @@
  }
 
  function syncUsersToLocalDirectories(usersArr) {
- validArray(usersArr).forEach(u => {
+ const list = validArray(usersArr);
+ if (!list.length) return;
+
+ const nextEngineers = [];
+ const nextManagers = [];
+ const nextReps = [];
+
+ list.forEach(u => {
  const fio = String(u.fio || '').trim();
  const rawCont = String(u.contractor || '').trim();
  const role = String(u.role || '').trim().toLowerCase();
@@ -3556,28 +3753,32 @@
  if (!fio) return;
 
  const isEngineer = role.includes('инженер') || role === 'sk' || role === 'ск' || role.includes('технадзор');
- const isManager = role.includes('директор') || role.includes('руководител') || role === 'director' || role === 'manager';
+ const isManager = role.includes('директор') || role.includes('руководител') || role.includes('начальник') || role === 'director' || role === 'manager';
 
  if (isEngineer) {
- if (!state.engineers.some(e => e.trim().toLowerCase() === fio.toLowerCase())) {
- state.engineers.push(fio);
- }
+   if (!nextEngineers.some(e => e.trim().toLowerCase() === fio.toLowerCase())) {
+     nextEngineers.push(fio);
+   }
  } else if (isManager) {
- if (!state.managers.some(m => m.trim().toLowerCase() === fio.toLowerCase())) {
- state.managers.push(fio);
- }
+   if (!nextManagers.some(m => m.trim().toLowerCase() === fio.toLowerCase())) {
+     nextManagers.push(fio);
+   }
  }
 
  if (canonicalCont && !isEngineer && !isManager) {
- if (!state.reps.some(r => sameOrgName(r.contractor, canonicalCont) && r.name.toLowerCase() === fio.toLowerCase())) {
- state.reps.push({ contractor: canonicalCont, name: fio });
- }
+   if (!nextReps.some(r => sameOrgName(r.contractor, canonicalCont) && r.name.toLowerCase() === fio.toLowerCase())) {
+     nextReps.push({ contractor: canonicalCont, name: fio });
+   }
  } else if (!canonicalCont && !isEngineer && !isManager && (role.includes('подрядчик') || role === 'contractor')) {
- if (!state.reps.some(r => r.contractor === '*' && r.name.toLowerCase() === fio.toLowerCase())) {
- state.reps.push({ contractor: '*', name: fio });
- }
+   if (!nextReps.some(r => r.contractor === '*' && r.name.toLowerCase() === fio.toLowerCase())) {
+     nextReps.push({ contractor: '*', name: fio });
+   }
  }
  });
+
+ if (nextEngineers.length) state.engineers = nextEngineers;
+ if (nextManagers.length) state.managers = nextManagers;
+ state.reps = nextReps;
  }
 
  async function saveTgUser() {
@@ -4023,12 +4224,43 @@
  openLightbox(img.src);
  return;
  }
+ const trigger = e.target.closest('[data-action]');
+ if (!trigger) return;
+ const action = trigger.dataset.action;
+ if (action === 'open-detail') openDefectDetail(trigger.dataset.id);
+ else if (action === 'status') updateStatus(trigger.dataset.id, trigger.dataset.status);
+ else if (action === 'edit-defect') startEditDefect(trigger.dataset.id);
+ else if (action === 'delete-defect') deleteDefect(trigger.dataset.id);
+ });
+
+ document.getElementById('btnCloseDetail').addEventListener('click', closeDefectDetail);
+ document.getElementById('defectDetailBackdrop').addEventListener('click', e => {
+ if (e.target.id === 'defectDetailBackdrop') {
+   closeDefectDetail();
+   return;
+ }
+ const img = e.target.closest('img[data-action="open-lightbox"]');
+ if (img && img.src) {
+   openLightbox(img.src);
+   return;
+ }
  const btn = e.target.closest('button[data-action]');
  if (!btn) return;
  const action = btn.dataset.action;
- if (action === 'status') updateStatus(btn.dataset.id, btn.dataset.status);
- else if (action === 'edit-defect') startEditDefect(btn.dataset.id);
- else if (action === 'delete-defect') deleteDefect(btn.dataset.id);
+ if (action === 'detail-status') {
+   const targetId = btn.dataset.id;
+   const targetStatus = btn.dataset.status;
+   closeDefectDetail();
+   updateStatus(targetId, targetStatus);
+ } else if (action === 'detail-edit') {
+   const targetId = btn.dataset.id;
+   closeDefectDetail();
+   startEditDefect(targetId);
+ } else if (action === 'detail-delete') {
+   const targetId = btn.dataset.id;
+   closeDefectDetail();
+   deleteDefect(targetId);
+ }
  });
 
  document.getElementById('floorSummaryContainer').addEventListener('click', e => {
@@ -4043,6 +4275,13 @@
  const btn = e.target.closest('button[data-action]');
  if (!btn) return;
  const action = btn.dataset.action;
+ if (action === 'toggle-floor') {
+   const fk = String(btn.dataset.fkey || '');
+   if (adminExpandedFloors.has(fk)) adminExpandedFloors.delete(fk);
+   else adminExpandedFloors.add(fk);
+   renderAdmin();
+   return;
+ }
  if (action === 'rename-floor') renameFloor(Number(btn.dataset.idx));
  else if (action === 'delete-floor') deleteFloor(Number(btn.dataset.idx));
  else if (action === 'add-room') addRoom(Number(btn.dataset.idx));
@@ -4120,59 +4359,7 @@
  }
  });
 
- document.getElementById('btnAddContractor').addEventListener('click', function() {
- const v = document.getElementById('newContractorName').value.trim();
- if (!v) return;
- if (state.contractors.some(c => c.toLowerCase() === v.toLowerCase())) {
- return showToast('Такой подрядчик уже существует');
- }
- state.contractors.push(v);
- if (!state.activeContractor) state.activeContractor = v;
- document.getElementById('newContractorName').value = '';
- saveLocal();
- renderAll();
- });
 
- document.getElementById('btnAddRep').addEventListener('click', async function() {
- const name = document.getElementById('newRepName').value.trim();
- const contractor = document.getElementById('repContractorSelect').value;
- if (!name || !contractor) return;
- if (state.reps.some(r => r.contractor === contractor && r.name.toLowerCase() === name.toLowerCase())) {
- return showToast('Этот ответственный уже добавлен');
- }
- state.reps.push({ contractor, name });
- if (!state.users.some(u => String(u.fio || '').trim().toLowerCase() === name.toLowerCase() && String(u.contractor || '').trim() === contractor)) {
- state.users.push({ tgId: '', phone: '', fio: name, contractor, role: 'Подрядчик', note: '' });
- }
- document.getElementById('newRepName').value = '';
- saveLocal();
- renderAll();
- applyLastAssignDefaults();
- syncPriorityButtons();
- if (state.drive.scriptUrl) {
- try {
- const res = await postToScript({
- action: 'saveUser',
- userTgId: '',
- phone: '',
- fio: name,
- contractor,
- role: 'Подрядчик'
- });
- if (res && Array.isArray(res.users)) {
- state.users = res.users;
- syncUsersToLocalDirectories(res.users);
- saveLocal();
- renderAll();
- }
- showToast('Ответственный добавлен и записан на вкладку «Участники»');
- } catch (err) {
- showToast('Добавлено локально (ошибка записи в таблицу: ' + (err.message || 'сеть') + ')');
- }
- } else {
- showToast('Ответственный добавлен');
- }
- });
 
 
 
