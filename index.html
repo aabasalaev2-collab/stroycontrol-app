@@ -608,8 +608,8 @@
       window.Telegram.WebApp.expand();
     }
 
-    const STORAGE_KEY = 'stroycontrol_state_v12';
-    const LEGACY_KEYS = ['stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+    const STORAGE_KEY = 'stroycontrol_state_v13';
+    const LEGACY_KEYS = ['stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
     const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
     const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
     const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -636,8 +636,8 @@
     }
 
     const DEFAULT_STATE = {
-      role: 'sk',
-      roleLocked: false,
+      role: 'manager',
+      roleLocked: true,
       boundUserName: '',
       activeContractor: 'ООО «А1»',
       floors: [
@@ -1383,8 +1383,21 @@
     }
 
     function getTelegramUserId() {
-      const u = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
-      return u && u.id ? String(u.id).trim() : '';
+      const wa = window.Telegram && window.Telegram.WebApp;
+      if (!wa) return '';
+      const u = wa.initDataUnsafe && wa.initDataUnsafe.user;
+      if (u && u.id) return String(u.id).trim();
+      if (wa.initData) {
+        try {
+          const params = new URLSearchParams(wa.initData);
+          const rawUser = params.get('user');
+          if (rawUser) {
+            const parsedUser = JSON.parse(rawUser);
+            if (parsedUser && parsedUser.id) return String(parsedUser.id).trim();
+          }
+        } catch {}
+      }
+      return '';
     }
 
     function applyServerUserRole(currentUser) {
@@ -1393,8 +1406,13 @@
       if (!['sk', 'contractor', 'manager'].includes(normalizedRole)) return;
 
       state.role = normalizedRole;
-      state.roleLocked = Boolean(currentUser.matched);
-      state.boundUserName = currentUser.name ? String(currentUser.name) : '';
+      state.roleLocked = true;
+      if (currentUser.matched) {
+        state.boundUserName = currentUser.name ? String(currentUser.name) : '';
+      } else {
+        const tgId = getTelegramUserId();
+        state.boundUserName = tgId ? ('ID ' + tgId + ' (не в списке)') : 'Гость (только просмотр)';
+      }
 
       if (normalizedRole === 'contractor' && currentUser.contractor) {
         if (!state.contractors.includes(currentUser.contractor)) {
@@ -1509,6 +1527,8 @@
         return {
           ...clone(DEFAULT_STATE),
           ...parsed,
+          role: 'manager',
+          roleLocked: true,
           floors: mergeExplicationFloors(DEFAULT_STATE.floors, validArray(parsed.floors)),
           contractors: validArray(parsed.contractors),
           reps: validArray(parsed.reps),
@@ -3270,6 +3290,10 @@
     }, 60000);
 
     migrateLegacyData().finally(() => {
+      const initialTgId = getTelegramUserId();
+      if (initialTgId && !state.boundUserName) {
+        state.boundUserName = 'ID ' + initialTgId;
+      }
       renderAll();
       if (state.drive.scriptUrl) {
         syncWithDrive({ pull: true });
