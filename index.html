@@ -608,8 +608,8 @@
       window.Telegram.WebApp.expand();
     }
 
-    const STORAGE_KEY = 'stroycontrol_state_v14';
-    const LEGACY_KEYS = ['stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+    const STORAGE_KEY = 'stroycontrol_state_v15';
+    const LEGACY_KEYS = ['stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
     const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
     const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
     const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -618,6 +618,7 @@
     const DB_STORE = 'photos';
     const MAX_PHOTOS_PER_DEFECT = 10;
     const SCRIPT_URL_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[a-zA-Z0-9_-]+\/exec$/;
+    const ADMIN_TELEGRAM_IDS = ['851740102'];
 
     let currentTab = 'list';
     let filterRoomName = '';
@@ -1401,6 +1402,14 @@
     }
 
     function applyServerUserRole(currentUser) {
+      const tgId = getTelegramUserId();
+      if (tgId && ADMIN_TELEGRAM_IDS.includes(tgId)) {
+        state.role = 'sk';
+        state.roleLocked = true;
+        state.boundUserName = 'Басалаев А.А. (Администратор)';
+        saveLocal();
+        return;
+      }
       if (!currentUser || !currentUser.role) return;
       const normalizedRole = currentUser.role === 'director' ? 'manager' : currentUser.role;
       if (!['sk', 'contractor', 'manager'].includes(normalizedRole)) return;
@@ -1410,7 +1419,6 @@
       if (currentUser.matched) {
         state.boundUserName = currentUser.name ? String(currentUser.name) : '';
       } else {
-        const tgId = getTelegramUserId();
         state.boundUserName = tgId ? ('ID ' + tgId + ' (не в списке)') : 'Гость (только просмотр)';
       }
 
@@ -3324,7 +3332,11 @@
 
     migrateLegacyData().finally(() => {
       const initialTgId = getTelegramUserId();
-      if (initialTgId && !state.boundUserName) {
+      if (initialTgId && ADMIN_TELEGRAM_IDS.includes(initialTgId)) {
+        state.role = 'sk';
+        state.roleLocked = true;
+        state.boundUserName = 'Басалаев А.А. (Администратор)';
+      } else if (initialTgId && !state.boundUserName) {
         state.boundUserName = 'ID ' + initialTgId;
       }
       renderAll();
