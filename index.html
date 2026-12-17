@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
  <meta charset="UTF-8" />
- <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
  <title>Стройконтроль — Приёмка и замечания</title>
  <link rel="icon" href="data:," />
  <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -2169,7 +2169,7 @@
      actions += '<button type="button" class="btn-danger btn-action" data-action="detail-status" data-id="' + idStr + '" data-status="В работе">↩ Доработать</button>';
    }
    actions += '<button type="button" class="btn-outline btn-action" data-action="detail-edit" data-id="' + idStr + '">✏️ Изменить</button>';
-   actions += '<button type="button" class="btn-danger btn-action btn-icon-only" data-action="detail-delete" data-id="' + idStr + '" title="Удалить" aria-label="Удалить">🗑</button>';
+
  }
  const actRow = document.getElementById('detailActionsRow');
  actRow.innerHTML = actions;
@@ -2498,6 +2498,11 @@
  safeStorageRemove(LEGACY_PENDING_DEFECTS_KEY);
  }
  } catch {}
+
+ const pendingWithoutDeletion = getPendingActions().filter(action => action.type !== 'deleteDefect');
+ if (pendingWithoutDeletion.length !== getPendingActions().length) {
+ setPendingActions(pendingWithoutDeletion);
+ }
  }
 
  function saveLocal() {
@@ -2523,24 +2528,27 @@
  return new Set(getPendingActions().map(a => String(a.id)));
  }
  function enqueueAction(action) {
+ if (action.type === 'deleteDefect') return;
+ action = {
+ ...action,
+ queueId: 'act_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10)
+ };
  const actions = getPendingActions();
  const targetId = String(action.id);
-
- if (action.type === 'deleteDefect') {
- const hadUnsentCreate = actions.some(a => a.type === 'createDefect' && String(a.id) === targetId);
- const filtered = actions.filter(a => String(a.id) !== targetId);
- if (!hadUnsentCreate) filtered.push(action);
- setPendingActions(filtered);
- return;
- }
 
  if (action.type === 'updateStatus') {
  const existingIdx = actions.findIndex(a => a.type === 'updateStatus' && String(a.id) === targetId);
  if (existingIdx !== -1) {
  actions[existingIdx] = {
  ...actions[existingIdx],
+ queueId: action.queueId,
+ oldStatus: actions[existingIdx].oldStatus || action.oldStatus,
  status: action.status,
  changedBy: action.changedBy,
+ responseComment: Object.prototype.hasOwnProperty.call(action, 'responseComment')
+ ? action.responseComment
+ : (actions[existingIdx].responseComment || ''),
+ responsePhotoKeys: [...new Set([...(actions[existingIdx].responsePhotoKeys || []), ...(action.responsePhotoKeys || [])])],
  defect: action.defect
  };
  setPendingActions(actions);
@@ -2556,6 +2564,8 @@
  if (existingIdx !== -1) {
  actions[existingIdx] = {
  ...actions[existingIdx],
+ queueId: action.queueId,
+ oldStatus: actions[existingIdx].oldStatus || action.oldStatus,
  newPhotoKeys: [...new Set([...(actions[existingIdx].newPhotoKeys || []), ...(action.newPhotoKeys || [])])],
  changedBy: action.changedBy
  };
@@ -2594,17 +2604,20 @@
  });
  if (!response.ok) throw new Error('HTTP ' + response.status);
  const text = await response.text();
- if (!text) return {};
+ if (!text) throw new Error('Apps Script вернул пустой ответ');
+ let result;
  try {
- const result = JSON.parse(text);
+ result = JSON.parse(text);
+ } catch {
+ throw new Error('Apps Script вернул не JSON. Проверьте URL и публикацию новой версии.');
+ }
  if (result.success === false || result.ok === false) {
  throw new Error(result.error || 'Apps Script отклонил данные');
  }
- return result;
- } catch (error) {
- if (error instanceof SyntaxError) return {};
- throw error;
+ if (result.success !== true && result.ok !== true) {
+ throw new Error('Apps Script не подтвердил сохранение данных');
  }
+ return result;
  }
 
  async function mergeRemoteDefects(remoteDefects) {
@@ -2657,9 +2670,14 @@
  rep: String(r.rep || 'Не назначен'),
  engineer: String(r.engineer || ''),
  desc: String(r.desc || ''),
+ priority: String(r.priority || 'Средняя'),
+ criterion: String(r.criterion || ''),
  status: String(r.status || 'Открыто'),
  photoIds: [],
  photoUrls: remoteUrls,
+ responseComment: String(r.responseComment || ''),
+ responsePhotoIds: [],
+ responsePhotoUrls: validArray(r.responsePhotoUrls).map(String).filter(Boolean),
  synced: true
  });
  changed = true;
@@ -2691,6 +2709,19 @@
  if (r.dueDate !== undefined && existing.dueDate !== String(r.dueDate || '').slice(0, 10)) {
  existing.dueDate = String(r.dueDate || '').slice(0, 10);
  changed = true;
+ }
+ ['system', 'contractor', 'rep', 'engineer', 'priority', 'criterion', 'responseComment'].forEach(field => {
+ if (r[field] !== undefined && String(existing[field] || '') !== String(r[field] || '')) {
+ existing[field] = String(r[field] || '');
+ changed = true;
+ }
+ });
+ if (Array.isArray(r.responsePhotoUrls)) {
+ const responseUrls = r.responsePhotoUrls.map(String).filter(Boolean);
+ if (JSON.stringify(validArray(existing.responsePhotoUrls)) !== JSON.stringify(responseUrls)) {
+ existing.responsePhotoUrls = responseUrls;
+ changed = true;
+ }
  }
  }
  }
@@ -2741,6 +2772,15 @@
  } else {
  console.warn('Apps Script вернул ответ без списка users — требуется опубликовать Новую версию в Apps Script');
  }
+ if (result.directories && typeof result.directories === 'object') {
+ if (Array.isArray(result.directories.floors) && result.directories.floors.length) {
+ state.floors = mergeExplicationFloors(result.directories.floors, state.floors);
+ }
+ if (Array.isArray(result.directories.templates) && result.directories.templates.length) {
+ state.templates = mergeTemplates(result.directories.templates, state.templates);
+ }
+ saveLocal();
+ }
  await mergeRemoteDefects(result.defects);
  renderAll();
  return Array.isArray(result.defects) ? result.defects.length : 0;
@@ -2770,6 +2810,8 @@
  rep: defect.rep,
  engineer: defect.engineer,
  desc: defect.desc,
+ priority: defect.priority || 'Средняя',
+ criterion: defect.criterion || '',
  status: defect.status,
  photo: photosData[0] || '',
  photos: photosData
@@ -2814,6 +2856,8 @@
  rep: snapshot.rep || '',
  engineer: snapshot.engineer || '',
  desc: snapshot.desc || '',
+ priority: snapshot.priority || 'Средняя',
+ criterion: snapshot.criterion || '',
  photoUrls: validArray(snapshot.photoUrls)
  }
  });
@@ -2848,6 +2892,8 @@
  rep: defect.rep,
  engineer: defect.engineer,
  desc: defect.desc,
+ priority: defect.priority || 'Средняя',
+ criterion: defect.criterion || '',
  status: defect.status,
  oldStatus: act.oldStatus || '',
  changedBy: act.changedBy || currentActorLabel(),
@@ -2861,14 +2907,6 @@
  }
  saveLocal();
  return res || {};
- }
-
- if (act.type === 'deleteDefect') {
- return await postToScript({
- action: 'deleteDefect',
- id: act.id,
- defect: act.defect || null
- });
  }
 
  return {};
@@ -2893,12 +2931,14 @@
  const actions = getPendingActions();
  if (!actions.length) break;
  const head = actions[0];
+ const headKey = head.queueId || JSON.stringify(head);
  const res = await processSingleAction(head);
  if (res && res.telegramError) {
  lastTelegramWarning = String(res.telegramError);
  }
  const latest = getPendingActions();
- latest.shift();
+ const sentIndex = latest.findIndex(a => (a.queueId || JSON.stringify(a)) === headKey);
+ if (sentIndex !== -1) latest.splice(sentIndex, 1);
  setPendingActions(latest);
  }
 
@@ -3175,39 +3215,6 @@
  renderDraftPhotos();
  updateWhatSummary();
  window.scrollTo({ top: 0, behavior: 'smooth' });
- }
-
- async function deleteDefect(id) {
- if (state.role !== 'sk') return;
- const idx = state.defects.findIndex(x => String(x.id) === String(id));
- if (idx === -1) return;
- const d = state.defects[idx];
- const ok = await openModal({
- title: 'Удаление замечания',
- text: 'Удалить замечание («' + d.floor + ' • ' + d.room + '»: ' + d.desc.slice(0, 80) + ') из приложения и Google Таблицы?',
- okText: 'Удалить'
- });
- if (!ok) return;
-
- const snapshot = { floor: d.floor, room: d.room, contractor: d.contractor, rep: d.rep, desc: d.desc };
- for (const pKey of validArray(d.photoIds)) {
- await deletePhoto(pKey);
- }
- state.defects.splice(idx, 1);
- if (String(editingDefectId) === String(d.id)) {
- resetDefectForm();
- }
- saveLocal();
- enqueueAction({ type: 'deleteDefect', id: String(d.id), defect: snapshot });
- renderAll();
-
- if (state.drive.scriptUrl) {
- showToast('Удаление из Google Таблицы…');
- const synced = await syncWithDrive({ pull: false });
- if (synced) showToast('Замечание удалено из приложения и таблицы');
- } else {
- showToast('Замечание удалено локально');
- }
  }
 
  function syncTabDOM() {
@@ -3908,7 +3915,6 @@
  actions += '<button type="button" class="btn-danger btn-action" data-action="status" data-id="' + idStr + '" data-status="В работе">↩ Доработать</button>';
  }
  actions += '<button type="button" class="btn-outline btn-action" data-action="edit-defect" data-id="' + idStr + '">✏️ Изменить</button>';
- actions += '<button type="button" class="btn-danger btn-action btn-icon-only" data-action="delete-defect" data-id="' + idStr + '" title="Удалить" aria-label="Удалить">🗑</button>';
  }
 
  const isPending = state.drive.scriptUrl && pendingSet.has(String(d.id));
@@ -4654,7 +4660,6 @@
  if (action === 'open-detail') openDefectDetail(trigger.dataset.id);
  else if (action === 'status') updateStatus(trigger.dataset.id, trigger.dataset.status);
  else if (action === 'edit-defect') startEditDefect(trigger.dataset.id);
- else if (action === 'delete-defect') deleteDefect(trigger.dataset.id);
  });
 
  document.getElementById('btnCloseDetail').addEventListener('click', closeDefectDetail);
@@ -4703,10 +4708,6 @@
    const targetId = btn.dataset.id;
    closeDefectDetail();
    startEditDefect(targetId);
- } else if (action === 'detail-delete') {
-   const targetId = btn.dataset.id;
-   closeDefectDetail();
-   deleteDefect(targetId);
  }
  });
 
