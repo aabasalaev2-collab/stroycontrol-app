@@ -1212,15 +1212,55 @@
      <div id="detailBadgesRow" class="row" style="gap:6px;"></div>
      <div id="detailDescText" class="defect-desc"></div>
      <div id="detailCriterionBox" class="sub hidden" style="background:var(--surface-alt);padding:7px 9px;border-radius:8px;border:1px solid var(--border);color:var(--text);"></div>
-     <div class="detail-section-title">Фотоматериалы</div>
+     <div class="detail-section-title">Фотоматериалы (фиксация замечания)</div>
      <div id="detailPhotosGrid" class="photo-grid hidden"></div>
      <div id="detailLinksRow" class="row"></div>
      <div id="detailEmptyPhotos" class="sub">Фотографии к замечанию не приложены</div>
+     <div id="detailResponseSection" class="col hidden" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border);gap:6px;">
+       <div class="detail-section-title" style="color:var(--ok);">Ответ подрядчика (устранение)</div>
+       <div id="detailResponseComment" class="sub hidden" style="background:var(--surface-alt);padding:7px 9px;border-radius:8px;border:1px solid var(--border);color:var(--text);"></div>
+       <div id="detailResponsePhotosGrid" class="photo-grid hidden"></div>
+       <div id="detailResponseLinksRow" class="row"></div>
+     </div>
      <div id="detailActionsRow" class="defect-actions"></div>
    </div>
  </div>
 
- <!-- Полноэкранный выбор помещения (Вариант 3) -->
+ <!-- Модальное окно отправки на проверку с фото (ответ подрядчика) -->
+ <div id="contractorCheckBackdrop" class="detail-backdrop hidden" role="dialog" aria-modal="true">
+   <div class="detail-sheet">
+     <div class="detail-head">
+       <div style="min-width:0;flex:1;">
+         <div class="brand" style="font-size:15px;">Отправка на проверку</div>
+         <div id="checkModalLocSub" class="sub" style="margin-top:2px;"></div>
+       </div>
+       <button type="button" id="btnCancelCheckModal" class="btn-outline btn-sm">Отмена</button>
+     </div>
+     <div id="checkModalDesc" class="sub" style="background:var(--surface-alt);padding:7px 9px;border-radius:8px;border:1px solid var(--border);color:var(--text);"></div>
+     <div class="col">
+       <label for="checkModalComment">Комментарий подрядчика (необязательно)</label>
+       <textarea id="checkModalComment" rows="2" placeholder="Например: дефект устранён, выполнена повторная затирка..."></textarea>
+     </div>
+     <div class="col">
+       <div class="row space-between">
+         <label>Фото выполненного устранения (до 10 фото)</label>
+         <span id="checkPhotoCounter" class="sub">0 / 10</span>
+       </div>
+       <div class="photo-upload-actions">
+         <label for="checkPhotoCamera" class="photo-upload-btn">📷 Сделать фото</label>
+         <label for="checkPhotoGallery" class="photo-upload-btn">🖼 Из галереи</label>
+       </div>
+       <input type="file" id="checkPhotoCamera" accept="image/*" capture="environment" class="hidden" />
+       <input type="file" id="checkPhotoGallery" accept="image/*" multiple class="hidden" />
+       <div id="checkDraftPhotosGrid" class="photo-grid hidden"></div>
+     </div>
+     <div class="row" style="margin-top:4px;">
+       <button type="button" id="btnSubmitCheckModal" class="btn-primary" style="flex:1;min-height:42px;font-size:14px;">Отправить на проверку</button>
+     </div>
+   </div>
+ </div>
+
+  <!-- Полноэкранный выбор помещения (Вариант 3) -->
  <div id="roomPickerBackdrop" class="picker-backdrop hidden" role="dialog" aria-modal="true">
    <div class="picker-header">
      <div class="brand">Выбор этажа и помещения</div>
@@ -1264,8 +1304,8 @@
  } catch {}
  }
 
- const STORAGE_KEY = 'stroycontrol_state_v29';
- const LEGACY_KEYS = ['stroycontrol_state_v28', 'stroycontrol_state_v27', 'stroycontrol_state_v26', 'stroycontrol_state_v25', 'stroycontrol_state_v24', 'stroycontrol_state_v23', 'stroycontrol_state_v22', 'stroycontrol_state_v21', 'stroycontrol_state_v20', 'stroycontrol_state_v19', 'stroycontrol_state_v18', 'stroycontrol_state_v17', 'stroycontrol_state_v16', 'stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+ const STORAGE_KEY = 'stroycontrol_state_v30';
+ const LEGACY_KEYS = ['stroycontrol_state_v29', 'stroycontrol_state_v28', 'stroycontrol_state_v27', 'stroycontrol_state_v26', 'stroycontrol_state_v25', 'stroycontrol_state_v24', 'stroycontrol_state_v23', 'stroycontrol_state_v22', 'stroycontrol_state_v21', 'stroycontrol_state_v20', 'stroycontrol_state_v19', 'stroycontrol_state_v18', 'stroycontrol_state_v17', 'stroycontrol_state_v16', 'stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
  const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
  const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
  const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -1988,6 +2028,8 @@
  }
 
  let activeDetailDefectId = null;
+ let checkModalDefectId = null;
+ let checkDraftPhotos = [];
 
  function closeDefectDetail() {
  activeDetailDefectId = null;
@@ -2069,6 +2111,45 @@
  if (!pIds.length && !pUrls.length) {
    emptyEl.classList.remove('hidden');
  }
+
+ const rSection = document.getElementById('detailResponseSection');
+ const rCommentEl = document.getElementById('detailResponseComment');
+ const rGridEl = document.getElementById('detailResponsePhotosGrid');
+ const rLinksEl = document.getElementById('detailResponseLinksRow');
+ const rIds = validArray(d.responsePhotoIds);
+ const rUrls = validArray(d.responsePhotoUrls).filter(u => /^https:\/\//.test(u));
+ const rComment = String(d.responseComment || '').trim();
+
+ rGridEl.innerHTML = '';
+ rGridEl.classList.add('hidden');
+ rLinksEl.innerHTML = '';
+ rCommentEl.classList.toggle('hidden', !rComment);
+ if (rComment) rCommentEl.textContent = rComment;
+
+ if (rIds.length) {
+   rGridEl.innerHTML = rIds.map((pKey, idx) =>
+     '<div class="photo-thumb-wrap hidden" data-resp-photo-wrap="' + escapeHTML(pKey) + '">' +
+       '<img data-resp-photo-key="' + escapeHTML(pKey) + '" data-action="open-lightbox" class="photo-thumb" alt="Фото ответа ' + (idx + 1) + '" />' +
+     '</div>'
+   ).join('');
+   rGridEl.querySelectorAll('img[data-resp-photo-key]').forEach(async img => {
+     try {
+       const data = await getPhoto(img.dataset.respPhotoKey);
+       if (data && data.startsWith('data:image/')) {
+         img.src = data;
+         rGridEl.classList.remove('hidden');
+         const wrap = img.closest('.photo-thumb-wrap');
+         if (wrap) wrap.classList.remove('hidden');
+       }
+     } catch {}
+   });
+ }
+ if (rUrls.length) {
+   rLinksEl.innerHTML = rUrls.map((u, idx) =>
+     '<a class="photo-link" href="' + escapeHTML(u) + '" target="_blank" rel="noopener noreferrer">🖼 Фото ответа ' + (idx + 1) + ' на Диске</a>'
+   ).join('');
+ }
+ rSection.classList.toggle('hidden', !rComment && !rIds.length && !rUrls.length);
 
  const idStr = escapeHTML(d.id);
  let actions = '';
@@ -2261,7 +2342,10 @@
  if (!photoUrls.length && typeof d.photoUrl === 'string' && d.photoUrl.trim()) {
  d.photoUrl.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).forEach(u => photoUrls.push(u));
  }
- return { synced: Boolean(d.synced), priority: d.priority || 'Средняя', criterion: d.criterion || '', ...d, photoIds, photoUrls };
+ const responsePhotoIds = validArray(d.responsePhotoIds).map(String).filter(Boolean);
+ const responsePhotoUrls = validArray(d.responsePhotoUrls).map(String).filter(Boolean);
+ const responseComment = String(d.responseComment || '').trim();
+ return { synced: Boolean(d.synced), priority: d.priority || 'Средняя', criterion: d.criterion || '', ...d, photoIds, photoUrls, responsePhotoIds, responsePhotoUrls, responseComment };
  }
 
  function mergeExplicationFloors(baseFloors, savedFloors) {
@@ -2704,12 +2788,21 @@
 
  if (act.type === 'updateStatus') {
  const snapshot = defect || act.defect || {};
+ const responsePhotosData = [];
+ for (const pKey of validArray(act.responsePhotoKeys)) {
+   try {
+     const data = await getPhoto(pKey);
+     if (data) responsePhotosData.push(data);
+   } catch {}
+ }
  const res = await postToScript({
  action: 'updateStatus',
  id: act.id,
  oldStatus: act.oldStatus || '',
  status: act.status,
  changedBy: act.changedBy || currentActorLabel(),
+ responseComment: act.responseComment || snapshot.responseComment || '',
+ responsePhotos: responsePhotosData,
  defect: {
  id: snapshot.id || act.id,
  date: snapshot.date || localISO(),
@@ -2726,6 +2819,9 @@
  });
  if (defect) {
  defect.synced = true;
+ if (res && Array.isArray(res.responsePhotoUrls) && res.responsePhotoUrls.length) {
+   defect.responsePhotoUrls = [...new Set([...validArray(defect.responsePhotoUrls), ...res.responsePhotoUrls.map(String).filter(Boolean)])];
+ }
  saveLocal();
  }
  return res || {};
@@ -3602,12 +3698,128 @@
  }
  }
 
- async function updateStatus(id, newStatus) {
+ function renderCheckDraftPhotos() {
+ const grid = document.getElementById('checkDraftPhotosGrid');
+ const counter = document.getElementById('checkPhotoCounter');
+ if (!grid || !counter) return;
+ counter.textContent = checkDraftPhotos.length + ' / ' + MAX_PHOTOS_PER_DEFECT;
+ if (!checkDraftPhotos.length) {
+   grid.innerHTML = '';
+   grid.classList.add('hidden');
+   return;
+ }
+ grid.classList.remove('hidden');
+ grid.innerHTML = checkDraftPhotos.map((p, idx) =>
+   '<div class="photo-thumb-wrap">' +
+     '<img src="' + escapeHTML(p.dataUrl) + '" class="photo-thumb" data-action="preview-check-draft" data-idx="' + idx + '" alt="Фото ответа ' + (idx + 1) + '" />' +
+     '<button type="button" class="photo-remove-btn" data-action="remove-check-photo" data-idx="' + idx + '" aria-label="Удалить фото">×</button>' +
+   '</div>'
+ ).join('');
+ }
+
+ function openContractorCheckModal(id) {
+ const d = state.defects.find(x => String(x.id) === String(id));
+ if (!d) return;
+ checkModalDefectId = d.id;
+ checkDraftPhotos = [];
+ document.getElementById('checkModalLocSub').textContent = (d.floor || '') + ' • ' + (d.room || '');
+ document.getElementById('checkModalDesc').textContent = d.desc || '';
+ document.getElementById('checkModalComment').value = d.responseComment || '';
+ document.getElementById('checkPhotoCamera').value = '';
+ document.getElementById('checkPhotoGallery').value = '';
+ renderCheckDraftPhotos();
+ document.getElementById('contractorCheckBackdrop').classList.remove('hidden');
+ }
+
+ function closeContractorCheckModal() {
+ checkModalDefectId = null;
+ checkDraftPhotos = [];
+ document.getElementById('contractorCheckBackdrop').classList.add('hidden');
+ }
+
+ async function handleCheckFilesSelected(fileList) {
+ const files = Array.from(fileList || []);
+ if (!files.length) return;
+ let added = 0;
+ let skipped = 0;
+ for (const file of files) {
+   if (checkDraftPhotos.length >= MAX_PHOTOS_PER_DEFECT) {
+     showToast('Лимит: не более ' + MAX_PHOTOS_PER_DEFECT + ' фото');
+     break;
+   }
+   try {
+     const dataUrl = await preparePhoto(file);
+     checkDraftPhotos.push({ dataUrl });
+     added++;
+   } catch {
+     skipped++;
+   }
+ }
+ renderCheckDraftPhotos();
+ if (added && skipped) showToast('Добавлено фото: ' + added + ', пропущено: ' + skipped);
+ else if (added) showToast('Добавлено фото: ' + added);
+ else if (skipped) showToast('Не удалось обработать выбранные файлы');
+ }
+
+ async function submitContractorCheck() {
+ if (!checkModalDefectId) return;
+ const d = state.defects.find(x => String(x.id) === String(checkModalDefectId));
+ if (!d) {
+   closeContractorCheckModal();
+   return;
+ }
+ const btn = document.getElementById('btnSubmitCheckModal');
+ btn.disabled = true;
+ try {
+   const comment = (document.getElementById('checkModalComment').value || '').trim();
+   const newResponseKeys = [];
+   for (let i = 0; i < checkDraftPhotos.length; i++) {
+     const key = 'resp_' + d.id + '_' + Date.now() + '_' + i;
+     await putPhoto(key, checkDraftPhotos[i].dataUrl);
+     newResponseKeys.push(key);
+   }
+   const oldStatus = d.status;
+   d.status = 'На проверке';
+   d.responseComment = comment;
+   d.responsePhotoIds = [...validArray(d.responsePhotoIds), ...newResponseKeys];
+   saveLocal();
+
+   enqueueAction({
+     type: 'updateStatus',
+     id: String(d.id),
+     oldStatus,
+     status: 'На проверке',
+     changedBy: currentActorLabel(),
+     responseComment: comment,
+     responsePhotoKeys: newResponseKeys,
+     defect: clone(d)
+   });
+
+   closeContractorCheckModal();
+   renderAll();
+   if (state.drive.scriptUrl) {
+     showToast('Отправка на проверку и загрузка фото…');
+     await syncWithDrive({ pull: false });
+   } else {
+     showToast('Отправлено на проверку локально');
+   }
+ } catch (err) {
+   showToast('Ошибка: ' + (err.message || 'не удалось сохранить ответ'));
+ } finally {
+   btn.disabled = false;
+ }
+ }
+
+  async function updateStatus(id, newStatus) {
  const d = state.defects.find(x => String(x.id) === String(id));
  if (!d) return;
  if (state.role === 'contractor' && (d.contractor !== state.activeContractor || !['В работе', 'На проверке'].includes(newStatus))) return;
  if (!['sk', 'contractor'].includes(state.role)) return;
 
+ if (state.role === 'contractor' && newStatus === 'На проверке') {
+   openContractorCheckModal(id);
+   return;
+ }
  const oldStatus = d.status;
  if (oldStatus === newStatus) return;
 
@@ -3725,9 +3937,13 @@
  }
  if (d.engineer) chips.push('<span class="meta-chip">СК: ' + escapeHTML(d.engineer) + '</span>');
 
- const photoOpenBtn = photoCount
-   ? '<button type="button" class="photo-toggle-btn" data-action="open-detail" data-id="' + idStr + '">📷 Фото (' + photoCount + ') • Открыть</button>'
-   : '<button type="button" class="btn-outline btn-sm" data-action="open-detail" data-id="' + idStr + '">Открыть карточку</button>';
+ const respPhotoCount = Math.max(validArray(d.responsePhotoIds).length, validArray(d.responsePhotoUrls).length);
+ const totalBtnLabel = (photoCount || respPhotoCount)
+   ? ('📷 Фото (' + photoCount + (respPhotoCount ? ' + ответ ' + respPhotoCount : '') + ') • Открыть')
+   : 'Открыть карточку';
+ const photoOpenBtn = (photoCount || respPhotoCount)
+   ? '<button type="button" class="photo-toggle-btn" data-action="open-detail" data-id="' + idStr + '">' + totalBtnLabel + '</button>'
+   : '<button type="button" class="btn-outline btn-sm" data-action="open-detail" data-id="' + idStr + '">' + totalBtnLabel + '</button>';
 
  return '<div class="card col defect-card ' + prioCardClass + '">' +
  '<div class="card-open-trigger col" style="gap:6px;" data-action="open-detail" data-id="' + idStr + '">' +
@@ -4442,6 +4658,29 @@
  });
 
  document.getElementById('btnCloseDetail').addEventListener('click', closeDefectDetail);
+ document.getElementById('btnCancelCheckModal').addEventListener('click', closeContractorCheckModal);
+ document.getElementById('contractorCheckBackdrop').addEventListener('click', e => {
+   if (e.target.id === 'contractorCheckBackdrop') closeContractorCheckModal();
+ });
+ document.getElementById('checkPhotoCamera').addEventListener('change', async function() {
+   await handleCheckFilesSelected(this.files);
+   this.value = '';
+ });
+ document.getElementById('checkPhotoGallery').addEventListener('change', async function() {
+   await handleCheckFilesSelected(this.files);
+   this.value = '';
+ });
+ document.getElementById('checkDraftPhotosGrid').addEventListener('click', e => {
+   const rmBtn = e.target.closest('button[data-action="remove-check-photo"]');
+   if (rmBtn) {
+     checkDraftPhotos.splice(Number(rmBtn.dataset.idx), 1);
+     renderCheckDraftPhotos();
+     return;
+   }
+   const img = e.target.closest('img[data-action="preview-check-draft"]');
+   if (img) openLightbox(img.src);
+ });
+ document.getElementById('btnSubmitCheckModal').addEventListener('click', submitContractorCheck);
  document.getElementById('defectDetailBackdrop').addEventListener('click', e => {
  if (e.target.id === 'defectDetailBackdrop') {
    closeDefectDetail();
