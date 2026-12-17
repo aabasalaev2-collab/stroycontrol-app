@@ -624,6 +624,77 @@
  }
  .quick-date-chip:active { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
 
+ /* Множественный выбор разделов и типовых замечаний (v29) */
+ .tpl-multi-wrap {
+   display: flex;
+   flex-direction: column;
+   gap: 8px;
+ }
+ .tpl-systems-chips {
+   display: flex;
+   gap: 6px;
+   flex-wrap: wrap;
+ }
+ .tpl-sys-chip {
+   background: var(--surface-alt);
+   border: 1px solid var(--border);
+   color: var(--text);
+   padding: 5px 10px;
+   border-radius: 999px;
+   font-size: 12px;
+   font-weight: 600;
+   cursor: pointer;
+   transition: background 0.12s, border-color 0.12s;
+ }
+ .tpl-sys-chip.active {
+   background: var(--primary);
+   color: var(--primary-text);
+   border-color: var(--primary);
+ }
+ .tpl-checklist {
+   border: 1px solid var(--border);
+   border-radius: 10px;
+   background: var(--surface-alt);
+   max-height: 220px;
+   overflow-y: auto;
+   display: flex;
+   flex-direction: column;
+ }
+ .tpl-check-item {
+   display: flex;
+   align-items: flex-start;
+   gap: 8px;
+   padding: 8px 10px;
+   border-bottom: 1px solid var(--border);
+   cursor: pointer;
+   font-size: 13px;
+   line-height: 1.32;
+   color: var(--text);
+   font-weight: 400;
+ }
+ .tpl-check-item:last-child { border-bottom: none; }
+ .tpl-check-item.checked { background: var(--primary-soft); }
+ .tpl-check-item input[type="checkbox"] {
+   margin-top: 2px;
+   width: 16px;
+   height: 16px;
+   flex-shrink: 0;
+   accent-color: var(--primary);
+ }
+ .tpl-check-meta {
+   font-size: 11px;
+   color: var(--muted);
+   margin-top: 2px;
+ }
+ .tpl-selected-bar {
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
+   gap: 8px;
+   font-size: 12px;
+   color: var(--muted);
+ }
+
  /* Полноэкранный выбор помещения (Вариант 3) */
  .picker-backdrop {
    position: fixed;
@@ -849,20 +920,20 @@
          </select>
        </div>
 
-       <div class="col">
-         <div class="grid-2">
-           <div class="col">
-             <label for="addTemplateSystemFilter">Раздел типовых</label>
-             <select id="addTemplateSystemFilter">
-               <option value="">Все разделы (26)</option>
-             </select>
-           </div>
-           <div class="col">
-             <label for="addTemplate">Типовое замечание</label>
-             <select id="addTemplate"></select>
-           </div>
+       <div class="tpl-multi-wrap">
+         <div class="row space-between">
+           <label>Разделы типовых (можно несколько)</label>
+           <button type="button" id="btnClearTemplateSystems" class="btn-outline btn-sm hidden">Сбросить разделы</button>
          </div>
-         <div id="addCriterionHint" class="sub hidden" style="background:#f8fafc;padding:6px 8px;border-radius:6px;border:1px solid var(--border);"></div>
+         <div id="templateSystemsChips" class="tpl-systems-chips"></div>
+         <div class="tpl-selected-bar">
+           <span id="templateSelectedCount">Типовые замечания (выбрано: 0)</span>
+           <button type="button" id="btnClearSelectedTemplates" class="btn-outline btn-sm hidden">Очистить выбор</button>
+         </div>
+         <div id="templateChecklist" class="tpl-checklist"></div>
+         <select id="addTemplateSystemFilter" class="hidden" aria-hidden="true"></select>
+         <select id="addTemplate" class="hidden" aria-hidden="true"></select>
+         <div id="addCriterionHint" class="sub hidden" style="background:var(--surface-alt);padding:6px 8px;border-radius:6px;border:1px solid var(--border);"></div>
        </div>
 
        <div class="col">
@@ -1193,8 +1264,8 @@
  } catch {}
  }
 
- const STORAGE_KEY = 'stroycontrol_state_v28';
- const LEGACY_KEYS = ['stroycontrol_state_v27', 'stroycontrol_state_v26', 'stroycontrol_state_v25', 'stroycontrol_state_v24', 'stroycontrol_state_v23', 'stroycontrol_state_v22', 'stroycontrol_state_v21', 'stroycontrol_state_v20', 'stroycontrol_state_v19', 'stroycontrol_state_v18', 'stroycontrol_state_v17', 'stroycontrol_state_v16', 'stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+ const STORAGE_KEY = 'stroycontrol_state_v29';
+ const LEGACY_KEYS = ['stroycontrol_state_v28', 'stroycontrol_state_v27', 'stroycontrol_state_v26', 'stroycontrol_state_v25', 'stroycontrol_state_v24', 'stroycontrol_state_v23', 'stroycontrol_state_v22', 'stroycontrol_state_v21', 'stroycontrol_state_v20', 'stroycontrol_state_v19', 'stroycontrol_state_v18', 'stroycontrol_state_v17', 'stroycontrol_state_v16', 'stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
  const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
  const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
  const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -1208,6 +1279,8 @@
  let currentTab = 'list';
  let filterRoomName = '';
  let pickerSelectedFloor = '';
+ const selectedTemplateSystems = new Set();
+ const selectedTemplateIndices = new Set();
  const adminExpandedFloors = new Set();
  let editingDefectId = null;
  // Элемент draftPhotos: { key: string|null, dataUrl: string }
@@ -2922,6 +2995,9 @@
  document.getElementById('btnCreateDefect').textContent = 'Сохранить замечание';
  document.getElementById('btnCancelEditBottom').classList.add('hidden');
  document.getElementById('addDesc').value = '';
+ selectedTemplateSystems.clear();
+ selectedTemplateIndices.clear();
+ populateTemplateDropdown();
  document.getElementById('addTemplate').value = '';
  document.getElementById('addPriority').value = 'Средняя';
  syncPriorityButtons();
@@ -2984,6 +3060,9 @@
  updateAssignSummary();
  setWhatPanelOpen(true);
  setAssignPanelOpen(false);
+ selectedTemplateSystems.clear();
+ selectedTemplateIndices.clear();
+ populateTemplateDropdown();
  document.getElementById('addTemplate').value = '';
  const critEl = document.getElementById('addCriterionHint'); if (critEl) critEl.classList.add('hidden');
  document.getElementById('addDesc').value = d.desc || '';
@@ -3164,17 +3243,101 @@
  }
  }
 
- function populateTemplateDropdown() {
- const sysFilter = document.getElementById('addTemplateSystemFilter') ? document.getElementById('addTemplateSystemFilter').value : '';
- const filtered = state.templates
- .map((t, idx) => ({ ...normalizeTemplateItem(t, idx), _idx: idx }))
- .filter(t => !sysFilter || t.system === sysFilter);
- const sel = document.getElementById('addTemplate');
- sel.innerHTML = optionHTML('', '— Выбрать типовое замечание (' + filtered.length + ') —') +
- filtered.map(t => {
- const badge = t.priority === 'Высокая' ? '🔴' : (t.priority === 'Низкая' ? '🔵' : '🟡');
- return '<option value="' + t._idx + '">' + escapeHTML(badge + ' [' + t.code + '] ' + t.text) + '</option>';
+ function renderTemplateSystemsChips() {
+ const box = document.getElementById('templateSystemsChips');
+ const clearBtn = document.getElementById('btnClearTemplateSystems');
+ if (!box) return;
+ const systems = [...new Set(state.templates.map(t => t.system).filter(Boolean))];
+ const allActive = selectedTemplateSystems.size === 0;
+ let html = '<button type="button" class="tpl-sys-chip' + (allActive ? ' active' : '') + '" data-tpl-sys="">Все (' + state.templates.length + ')</button>';
+ html += systems.map(s => {
+   const cnt = state.templates.filter(t => t.system === s).length;
+   const active = selectedTemplateSystems.has(s);
+   return '<button type="button" class="tpl-sys-chip' + (active ? ' active' : '') + '" data-tpl-sys="' + escapeHTML(s) + '">' + escapeHTML(s) + ' (' + cnt + ')</button>';
  }).join('');
+ box.innerHTML = html;
+ if (clearBtn) clearBtn.classList.toggle('hidden', selectedTemplateSystems.size === 0);
+ }
+
+ function syncSelectedTemplatesToForm() {
+ const indices = [...selectedTemplateIndices].filter(i => state.templates[i]);
+ const countEl = document.getElementById('templateSelectedCount');
+ const clearBtn = document.getElementById('btnClearSelectedTemplates');
+ if (countEl) countEl.textContent = 'Типовые замечания (выбрано: ' + indices.length + ')';
+ if (clearBtn) clearBtn.classList.toggle('hidden', indices.length === 0);
+
+ const descEl = document.getElementById('addDesc');
+ const hint = document.getElementById('addCriterionHint');
+ if (!indices.length) {
+   if (hint) hint.classList.add('hidden');
+   updateWhatSummary();
+   return;
+ }
+
+ const items = indices.map(i => normalizeTemplateItem(state.templates[i], i));
+ descEl.value = items.length === 1
+   ? items[0].text
+   : items.map((it, n) => (n + 1) + '. [' + it.code + '] ' + it.text).join('\n');
+
+ // Выставляем наивысший приоритет из выбранных пунктов
+ const prioRank = { 'Низкая': 1, 'Средняя': 2, 'Высокая': 3 };
+ let bestPrio = items[0].priority || 'Средняя';
+ items.forEach(it => {
+   if ((prioRank[it.priority] || 2) > (prioRank[bestPrio] || 2)) bestPrio = it.priority;
+ });
+ ensureSelectValue(document.getElementById('addPriority'), bestPrio);
+ syncPriorityButtons();
+
+ // Обновляем раздел/систему в карточке (если выбран один раздел — подставляем его)
+ const uniqueSystems = [...new Set(items.map(it => it.system).filter(Boolean))];
+ if (uniqueSystems.length === 1) {
+   ensureSelectValue(document.getElementById('addSystem'), uniqueSystems[0]);
+ }
+ updateAssignSummary();
+
+ // Показываем критерии закрытия для всех выбранных пунктов
+ const crits = items.filter(it => it.criterion).map(it => it.code + ': ' + it.criterion);
+ if (hint) {
+   if (crits.length) {
+     hint.textContent = 'Критерии закрытия: ' + crits.join(' | ');
+     hint.classList.remove('hidden');
+   } else {
+     hint.classList.add('hidden');
+   }
+ }
+ updateWhatSummary();
+ }
+
+ function populateTemplateDropdown() {
+ renderTemplateSystemsChips();
+ const listEl = document.getElementById('templateChecklist');
+ if (!listEl) return;
+
+ const filtered = state.templates
+   .map((t, idx) => ({ ...normalizeTemplateItem(t, idx), _idx: idx }))
+   .filter(t => selectedTemplateSystems.size === 0 || selectedTemplateSystems.has(t.system));
+
+ if (!filtered.length) {
+   listEl.innerHTML = '<div class="sub" style="padding:10px;">Нет типовых замечаний в выбранных разделах</div>';
+   return;
+ }
+
+ listEl.innerHTML = filtered.map(t => {
+   const isChecked = selectedTemplateIndices.has(t._idx);
+   const badge = t.priority === 'Высокая' ? '🔴' : (t.priority === 'Низкая' ? '🔵' : '🟡');
+   return '<label class="tpl-check-item' + (isChecked ? ' checked' : '') + '">' +
+     '<input type="checkbox" data-tpl-idx="' + t._idx + '"' + (isChecked ? ' checked' : '') + ' />' +
+     '<div style="min-width:0;flex:1;">' +
+       '<div>' + escapeHTML(badge + ' [' + t.code + '] ' + t.text) + '</div>' +
+       '<div class="tpl-check-meta">' + escapeHTML(t.system) + '</div>' +
+     '</div>' +
+   '</label>';
+ }).join('');
+
+ const countEl = document.getElementById('templateSelectedCount');
+ const clearBtn = document.getElementById('btnClearSelectedTemplates');
+ if (countEl) countEl.textContent = 'Типовые замечания (выбрано: ' + selectedTemplateIndices.size + ')';
+ if (clearBtn) clearBtn.classList.toggle('hidden', selectedTemplateIndices.size === 0);
  }
 
  function updateLocationPickerButton() {
@@ -3309,10 +3472,13 @@
 
  try {
  const selectedPriority = document.getElementById('addPriority').value || 'Средняя';
- const selectedTplIdx = document.getElementById('addTemplate').value;
- const selectedCriterion = (selectedTplIdx !== '' && state.templates[Number(selectedTplIdx)])
- ? (state.templates[Number(selectedTplIdx)].criterion || '')
- : '';
+ const selectedTplItems = [...selectedTemplateIndices]
+   .filter(i => state.templates[i])
+   .map(i => normalizeTemplateItem(state.templates[i], i));
+ const selectedCriterion = selectedTplItems
+   .filter(it => it.criterion)
+   .map(it => it.code + ': ' + it.criterion)
+   .join(' | ');
  if (document.getElementById('saveAsTemplate').checked && !state.templates.some(t => t.text.toLowerCase() === desc.toLowerCase())) {
  state.templates.push({
  code: 'З-' + String(state.templates.length + 1).padStart(2, '0'),
@@ -4146,7 +4312,40 @@
      : '';
    updateAssignSummary();
  });
- document.getElementById('addTemplateSystemFilter').addEventListener('change', () => {
+ document.getElementById('templateSystemsChips').addEventListener('click', e => {
+   const btn = e.target.closest('button[data-tpl-sys]');
+   if (!btn) return;
+   const sys = btn.dataset.tplSys;
+   if (!sys) {
+     selectedTemplateSystems.clear();
+   } else if (selectedTemplateSystems.has(sys)) {
+     selectedTemplateSystems.delete(sys);
+   } else {
+     selectedTemplateSystems.add(sys);
+   }
+   populateTemplateDropdown();
+ });
+ document.getElementById('btnClearTemplateSystems').addEventListener('click', () => {
+   selectedTemplateSystems.clear();
+   populateTemplateDropdown();
+ });
+ document.getElementById('btnClearSelectedTemplates').addEventListener('click', () => {
+   selectedTemplateIndices.clear();
+   populateTemplateDropdown();
+   syncSelectedTemplatesToForm();
+ });
+ document.getElementById('templateChecklist').addEventListener('change', e => {
+   const cb = e.target.closest('input[data-tpl-idx]');
+   if (!cb) return;
+   const idx = Number(cb.dataset.tplIdx);
+   if (cb.checked) selectedTemplateIndices.add(idx);
+   else selectedTemplateIndices.delete(idx);
+   const labelEl = cb.closest('.tpl-check-item');
+   if (labelEl) labelEl.classList.toggle('checked', cb.checked);
+   syncSelectedTemplatesToForm();
+ });
+
+  document.getElementById('addTemplateSystemFilter').addEventListener('change', () => {
  populateTemplateDropdown();
  const hint = document.getElementById('addCriterionHint');
  if (hint) hint.classList.add('hidden');
