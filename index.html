@@ -1304,8 +1304,8 @@
  } catch {}
  }
 
- const STORAGE_KEY = 'stroycontrol_state_v31';
- const LEGACY_KEYS = ['stroycontrol_state_v30', 'stroycontrol_state_v29', 'stroycontrol_state_v28', 'stroycontrol_state_v27', 'stroycontrol_state_v26', 'stroycontrol_state_v25', 'stroycontrol_state_v24', 'stroycontrol_state_v23', 'stroycontrol_state_v22', 'stroycontrol_state_v21', 'stroycontrol_state_v20', 'stroycontrol_state_v19', 'stroycontrol_state_v18', 'stroycontrol_state_v17', 'stroycontrol_state_v16', 'stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
+ const STORAGE_KEY = 'stroycontrol_state_v30';
+ const LEGACY_KEYS = ['stroycontrol_state_v29', 'stroycontrol_state_v28', 'stroycontrol_state_v28', 'stroycontrol_state_v27', 'stroycontrol_state_v26', 'stroycontrol_state_v25', 'stroycontrol_state_v24', 'stroycontrol_state_v23', 'stroycontrol_state_v22', 'stroycontrol_state_v21', 'stroycontrol_state_v20', 'stroycontrol_state_v19', 'stroycontrol_state_v18', 'stroycontrol_state_v17', 'stroycontrol_state_v16', 'stroycontrol_state_v15', 'stroycontrol_state_v14', 'stroycontrol_state_v13', 'stroycontrol_state_v12', 'stroycontrol_state_v11', 'stroycontrol_state_v10', 'stroycontrol_state_v9', 'stroycontrol_state_v8', 'stroycontrol_state_v7', 'stroycontrol_state_v6', 'stroycontrol_state_v5', 'stroycontrol_state_v4', 'stroycontrol_state_v3', 'stroycontrol_state_v2'];
  const PENDING_ACTIONS_KEY = 'stroycontrol_pending_actions_v1';
  const LEGACY_PENDING_DEFECTS_KEY = 'stroycontrol_pending_defects';
  const LEGACY_PENDING_PHOTOS_KEY = 'stroycontrol_pending_photos';
@@ -2262,18 +2262,15 @@
  return;
  }
  if (!currentUser || !currentUser.role) return;
- if (!tgId && !currentUser.matched && state.boundUserName) {
- return;
- }
  const normalizedRole = currentUser.role === 'director' ? 'manager' : currentUser.role;
  if (!['sk', 'contractor', 'manager'].includes(normalizedRole)) return;
 
  state.role = normalizedRole;
  state.roleLocked = true;
  if (currentUser.matched) {
- state.boundUserName = currentUser.name ? String(currentUser.name) : (tgId ? ('ID ' + tgId) : '');
- } else if (tgId) {
- state.boundUserName = 'ID ' + tgId + ' (не в списке)';
+ state.boundUserName = currentUser.name ? String(currentUser.name) : '';
+ } else {
+ state.boundUserName = tgId ? ('ID ' + tgId + ' (не в списке)') : 'Гость (только просмотр)';
  }
 
  if (normalizedRole === 'contractor' && currentUser.contractor) {
@@ -4908,51 +4905,31 @@
  state.boundUserName = 'Басалаев А.А. (Администратор)';
  return true;
  }
- if (initialTgId) {
- const matchedUser = validArray(state.users).find(u => String(u.tgId || '').trim() === initialTgId);
- if (matchedUser) {
-   const rawRole = String(matchedUser.role || '').trim().toLowerCase();
-   if (rawRole.includes('инженер') || rawRole === 'sk' || rawRole === 'ск') state.role = 'sk';
-   else if (rawRole.includes('директор') || rawRole.includes('руководител') || rawRole === 'director' || rawRole === 'manager') state.role = 'manager';
-   else state.role = 'contractor';
-   state.roleLocked = true;
-   state.boundUserName = matchedUser.fio ? String(matchedUser.fio) : ('ID ' + initialTgId);
-   if (state.role === 'contractor' && matchedUser.contractor) {
-     state.activeContractor = String(matchedUser.contractor);
-   }
-   return true;
- }
- if (!state.boundUserName) {
-   state.boundUserName = 'ID ' + initialTgId;
- }
+ if (initialTgId && !state.boundUserName) {
+ state.boundUserName = 'ID ' + initialTgId;
  return true;
- }
- const waUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
- if (waUser) {
- const fullName = [waUser.first_name, waUser.last_name].filter(Boolean).join(' ').trim();
- if (fullName && !state.boundUserName) state.boundUserName = fullName;
  }
  return false;
  }
 
- applyInitialTelegramIdentity();
+ migrateLegacyData().finally(() => {
+ const hadId = applyInitialTelegramIdentity();
  renderAll();
  applyLastAssignDefaults();
  syncPriorityButtons();
-
- migrateLegacyData().finally(() => {
- applyInitialTelegramIdentity();
- renderAll();
  if (state.drive.scriptUrl) {
  syncWithDrive({ pull: true });
  } else {
  setSyncStatus('Google Диск не подключён');
  }
+ if (!hadId) {
  setTimeout(() => {
  if (applyInitialTelegramIdentity()) {
-   renderAll();
+ renderAll();
+ if (state.drive.scriptUrl) syncWithDrive({ pull: true });
  }
- }, 400);
+ }, 350);
+ }
  });
  </script>
 </body>
